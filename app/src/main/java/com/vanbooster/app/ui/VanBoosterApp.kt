@@ -470,6 +470,7 @@ private fun MonitorScreen(
 @Composable
 private fun SettingsScreen(
     device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean, dndAccess: Boolean, dndEnabled: Boolean,
+    autoApplyProfiles: Boolean, onAutoApplyProfiles: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
