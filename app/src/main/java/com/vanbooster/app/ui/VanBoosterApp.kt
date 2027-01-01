@@ -25,6 +25,7 @@ import com.vanbooster.app.data.DeviceSnapshot
 import com.vanbooster.app.data.GameRepository
 import com.vanbooster.app.data.LaunchableApp
 import com.vanbooster.app.data.ShizukuAccess
+import com.vanbooster.app.data.ShizukuRuntime
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -44,6 +45,7 @@ fun VanBoosterApp() {
     var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
     var shizukuStatus by remember { mutableStateOf(ShizukuAccess.status()) }
+    var shizukuRuntimeInfo by remember { mutableStateOf("Not tested in this session.") }
 
     DisposableEffect(Unit) {
         val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -107,10 +109,19 @@ fun VanBoosterApp() {
                 }
                 Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
                 Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
-                Tab.SETTINGS -> SettingsScreen(device, notice, shizukuStatus) {
-                    notice = ShizukuAccess.requestPermission()
-                    shizukuStatus = ShizukuAccess.status()
-                }
+                Tab.SETTINGS -> SettingsScreen(
+                    device, notice, shizukuStatus, shizukuRuntimeInfo,
+                    {
+                        notice = ShizukuAccess.requestPermission()
+                        shizukuStatus = ShizukuAccess.status()
+                    },
+                    {
+                        ShizukuRuntime.inspect(context) { result ->
+                            shizukuRuntimeInfo = result
+                            notice = result
+                        }
+                    }
+                )
             }
         }
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -320,7 +331,8 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
 
 @Composable
 private fun SettingsScreen(
-    device: DeviceSnapshot, notice: String, shizukuStatus: String, onRequestShizuku: () -> Unit
+    device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String,
+    onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -342,6 +354,12 @@ private fun SettingsScreen(
                 Button(onClick = onRequestShizuku, modifier = Modifier.fillMaxWidth()) {
                     Text("Request Shizuku permission")
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onTestShizuku, modifier = Modifier.fillMaxWidth()) {
+                    Text("Test read-only UserService")
+                }
+                Text(shizukuRuntimeInfo, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item { Detail("Current status", "Standard monitoring", notice) }
