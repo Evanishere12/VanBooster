@@ -126,7 +126,11 @@ fun VanBoosterApp() {
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
                 Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
-                Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
+                Tab.MONITOR -> MonitorScreen(
+                    device, autoRefresh, usageAccess,
+                    { autoRefresh = it },
+                    { GameUsageAccess.openAccessSettings(context) }
+                )
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
                     { GameUsageAccess.openAccessSettings(context) },
@@ -333,7 +337,13 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, o
 }
 
 @Composable
-private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (Boolean) -> Unit) {
+private fun MonitorScreen(
+    device: DeviceSnapshot,
+    enabled: Boolean,
+    usageAccess: Boolean,
+    onEnabled: (Boolean) -> Unit,
+    onRequestUsageAccess: () -> Unit
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             GlassPanel {
