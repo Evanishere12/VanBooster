@@ -82,7 +82,7 @@ fun VanBoosterApp() {
             Spacer(Modifier.height(16.dp))
             when (tab) {
                 Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
-                    { timerRunning = !timerRunning }, { seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
+                    { timerRunning = !timerRunning }, { timerRunning = false; seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
                     { tab = Tab.MONITOR }, notice) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
