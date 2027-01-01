@@ -13,11 +13,11 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
 - Per-game local profile labels: Balanced, Performance, and Battery saver. These are saved preferences only; they do not change Android settings or promise performance gains.
-- Shizuku service detection and explicit permission-request flow.
+- Shizuku service detection, ADB-shell/root backend identification, and an explicit permission-request flow with a live permission-result listener.
 
 ## In progress / not yet available
 
-- Shizuku user-service operations. The current Shizuku integration checks service availability and requests permission only; it does not yet execute privileged commands.
+- Shizuku user-service operations. The current integration identifies the backend and handles permission results, but does not yet execute privileged system commands.
 - FPS and numeric CPU/GPU temperature/clock telemetry.
 - Ping history and network speed testing.
 - DND, notification filtering, screen recording shortcuts, actual per-game system tuning, automatic game detection, and background process controls.
