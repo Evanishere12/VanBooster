@@ -5,22 +5,22 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 ## Implemented in this development build
 
 - Refined liquid-glass-inspired dark dashboard and bottom navigation, with translucent layered panels, cyan/violet edge highlights, and gradient lighting. Effects are Compose-drawn for lightweight rendering; they do not use expensive real-time backdrop blur or optical refraction.
-- Live RAM usage, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
+- Live RAM usage, best-effort total CPU activity from `/proc/stat` when readable, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
-- Searchable, user-managed game library populated from launcher activities exposed by Android.
+- Searchable, user-managed game library populated from launcher activities exposed by Android.\n- Optional foreground-game detection using Android Usage Access; the user must explicitly enable this special access in system settings. Detection is best-effort and only labels apps the user selected.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
 - Per-game local profile labels: Balanced, Performance, and Battery saver. These are saved preferences only; they do not change Android settings or promise performance gains.
-- Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.
+- Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.\n- Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
 
 ## In progress / not yet available
 
 - Privileged system tuning and device-setting changes. The current UserService is diagnostic-only; it does not modify device settings or execute arbitrary commands.
-- FPS and numeric CPU/GPU temperature/clock telemetry.
+- FPS and numeric CPU/GPU temperature/clock telemetry. The CPU activity figure is system-wide and is not a per-game metric.
 - Ping history and network speed testing.
-- DND, notification filtering, screen recording shortcuts, actual per-game system tuning, automatic game detection, and background process controls.
+- Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
 - Signed release APK and AAB distribution.
 
 Features are not represented as operational until implemented and tested. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries; ADB-backed and root-backed sessions have different privileges.
