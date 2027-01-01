@@ -13,7 +13,7 @@ import android.os.PowerManager
 import android.os.StatFs
 
 data class DeviceSnapshot(
-    val usedRamMb: Long, val totalRamMb: Long,
+    val usedRamMb: Long, val totalRamMb: Long, val cpuUsagePercent: Double?,
     val storageUsedGb: Double, val storageTotalGb: Double,
     val batteryPercent: Int, val charging: Boolean, val batteryTemperatureC: Double?,
     val thermal: String, val device: String, val android: String,
@@ -21,6 +21,26 @@ data class DeviceSnapshot(
 )
 
 class DeviceMonitor(private val context: Context) {
+    private var previousCpu: Pair<Long, Long>? = null
+
+    private fun readCpuUsage(): Double? {
+        return try {
+            val fields = java.io.File("/proc/stat").bufferedReader().use { it.readLine() }
+                .trim().split(Regex("\\s+"))
+            if (fields.firstOrNull() != "cpu" || fields.size < 5) return null
+            val values = fields.drop(1).map { it.toLong() }
+            val idle = values[3] + (values.getOrNull(4) ?: 0L)
+            val total = values.sum()
+            val previous = previousCpu
+            previousCpu = total to idle
+            if (previous == null) null else {
+                val totalDelta = total - previous.first
+                val idleDelta = idle - previous.second
+                if (totalDelta <= 0) null else
+                    (((totalDelta - idleDelta).toDouble() / totalDelta) * 100.0).coerceIn(0.0, 100.0)
+            }
+        } catch (_: Exception) { null }
+    }
     fun read(): DeviceSnapshot {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
@@ -67,7 +87,7 @@ class DeviceMonitor(private val context: Context) {
         ) == true
 
         return DeviceSnapshot(
-            used, total, usedStorage, totalStorage, battery, bm.isCharging,
+            used, total, readCpuUsage(), usedStorage, totalStorage, battery, bm.isCharging,
             batteryTemperature, thermal, Build.MANUFACTURER + " " + Build.MODEL,
             Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated
         )
