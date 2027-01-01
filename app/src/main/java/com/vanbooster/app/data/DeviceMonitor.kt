@@ -17,7 +17,7 @@ data class DeviceSnapshot(
     val storageUsedGb: Double, val storageTotalGb: Double,
     val batteryPercent: Int, val charging: Boolean, val batteryTemperatureC: Double?,
     val thermal: String, val device: String, val android: String,
-    val networkType: String, val internetValidated: Boolean
+    val networkType: String, val internetValidated: Boolean, val powerSaveMode: Boolean
 )
 
 class DeviceMonitor(private val context: Context) {
@@ -89,7 +89,8 @@ class DeviceMonitor(private val context: Context) {
         return DeviceSnapshot(
             used, total, readCpuUsage(), usedStorage, totalStorage, battery, bm.isCharging,
             batteryTemperature, thermal, Build.MANUFACTURER + " " + Build.MODEL,
-            Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated
+            Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated,
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
         )
     }
 }
