@@ -1,30 +1,45 @@
 # VanBooster
 
-VanBooster is an Android gaming companion and device-monitoring app built with Kotlin and Jetpack Compose. Its interface uses a dark Liquid Glass visual language with frosted surfaces, restrained cyan accents, clear status indicators, and accessible controls.
+Native Android gaming companion built with Kotlin and Jetpack Compose.
 
-> **Development status:** Initial project scaffold. Features are being added incrementally and will be marked available only after their Android capability and runtime behavior are implemented and tested.
+## Implemented in this development build
 
-## Project goals
+- Dark glass-inspired dashboard and bottom navigation.
+- Live RAM usage, storage usage, battery percentage/charging state, device model, Android version, and Android thermal status.
+- Five-second monitoring refresh with a pause toggle.
+- User-managed game library populated from launcher activities exposed by Android.
+- Local persistence of selected app package names.
+- Launch selected apps from the library and dashboard.
+- Gaming session timer with start/pause.
 
-- Native Android app using Kotlin and Jetpack Compose.
-- Modular MVVM structure with clear separation between UI, domain logic, and platform integrations.
-- Gaming dashboard, game library, per-game profiles, session tools, and device/network monitoring.
-- Shizuku integration for explicitly supported privileged operations, with permission checks and graceful fallback.
-- Honest capability reporting: standard Android APIs, Shizuku-authorized operations, OEM-dependent behavior, and unsupported operations are distinguished.
-- GitHub Actions builds and publishes APK artifacts for testing.
+## In progress / not yet available
+
+- Shizuku user-service integration and privileged operations.
+- FPS and numeric CPU/GPU temperature/clock telemetry.
+- Ping history and network speed testing.
+- DND, notification filtering, screen recording shortcuts, per-game system profiles, automatic game detection, and background process controls.
+- Signed release APK and AAB distribution.
+
+Features are not represented as operational until implemented and tested. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries.
 
 ## Build
 
-The project uses Gradle Kotlin DSL. A GitHub Actions workflow is provided to compile the Android app in CI. Open the repository in Android Studio for local development, or run the workflow from the **Actions** tab to obtain a build artifact.
+Requirements: JDK 17, Android SDK Platform 35, Gradle 8.9.
 
-## Safety and platform limitations
+```bash
+gradle --no-daemon :app:assembleDebug
+```
 
-VanBooster does not promise universal FPS gains or unrestricted system access. Android version, device manufacturer, game behavior, and granted permissions affect which operations are available. Shizuku does not bypass Android security boundaries or guarantee that every shell/API operation is permitted. Potentially disruptive actions must explain their effect and require user confirmation.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Open-source assets
+## CI
 
-UI dependencies and icon sets will be selected for Android compatibility and license clarity. Imported assets must retain required notices and be documented in the repository's dependency and attribution notes. No remote image or icon hosting is required at runtime.
+GitHub Actions builds a debug APK on pushes, pull requests, and manual dispatch. Download the artifact from the successful run under **Actions → Android CI**.
+
+## Privacy
+
+The current app does not request broad package visibility, usage access, notification access, accessibility access, or Shizuku privileges. App selections are stored in local app preferences.
 
 ## License
 
-No project license has been selected yet. Until a license is added, the default copyright rules apply to this repository.
+No license has been selected. Until one is added, all rights are reserved by default.
