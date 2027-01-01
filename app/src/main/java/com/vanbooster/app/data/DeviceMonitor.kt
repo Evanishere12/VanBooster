@@ -2,17 +2,20 @@ package com.vanbooster.app.data
 
 import android.app.ActivityManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
-import android.os.PowerManager
 import android.os.Environment
+import android.os.PowerManager
 import android.os.StatFs
 
 data class DeviceSnapshot(
     val usedRamMb: Long, val totalRamMb: Long,
     val storageUsedGb: Double, val storageTotalGb: Double,
     val batteryPercent: Int, val charging: Boolean,
-    val thermal: String, val device: String, val android: String
+    val thermal: String, val device: String, val android: String,
+    val networkType: String, val internetValidated: Boolean
 )
 
 class DeviceMonitor(private val context: Context) {
@@ -22,20 +25,46 @@ class DeviceMonitor(private val context: Context) {
         am.getMemoryInfo(memory)
         val total = memory.totalMem / 1_048_576
         val used = (total - memory.availMem / 1_048_576).coerceAtLeast(0)
+
         val stat = StatFs(Environment.getDataDirectory().absolutePath)
         val totalStorage = stat.totalBytes / 1_073_741_824.0
         val usedStorage = (stat.totalBytes - stat.availableBytes) / 1_073_741_824.0
+
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+
         val thermal = if (Build.VERSION.SDK_INT >= 29) {
             val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             when (pm.currentThermalStatus) {
-                0 -> "Normal"; 1 -> "Light"; 2 -> "Moderate"; 3 -> "Severe"
-                4 -> "Critical"; 5 -> "Emergency"; 6 -> "Shutdown"; else -> "Unknown"
+                0 -> "Normal"
+                1 -> "Light"
+                2 -> "Moderate"
+                3 -> "Severe"
+                4 -> "Critical"
+                5 -> "Emergency"
+                6 -> "Shutdown"
+                else -> "Unknown"
             }
         } else "Not supported"
-        return DeviceSnapshot(used, total, usedStorage, totalStorage, battery,
-            bm.isCharging, thermal, Build.MANUFACTURER + " " + Build.MODEL,
-            Build.VERSION.RELEASE ?: "Unknown")
+
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val capabilities = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val networkType = when {
+            capabilities == null -> "Offline"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "Bluetooth"
+            else -> "Connected"
+        }
+        val internetValidated = capabilities?.hasCapability(
+            NetworkCapabilities.NET_CAPABILITY_VALIDATED
+        ) == true
+
+        return DeviceSnapshot(
+            used, total, usedStorage, totalStorage, battery, bm.isCharging,
+            thermal, Build.MANUFACTURER + " " + Build.MODEL,
+            Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated
+        )
     }
 }
