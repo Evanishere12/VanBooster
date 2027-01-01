@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -17,7 +18,8 @@ data class DeviceSnapshot(
     val storageUsedGb: Double, val storageTotalGb: Double,
     val batteryPercent: Int, val charging: Boolean, val batteryTemperatureC: Double?,
     val thermal: String, val device: String, val android: String,
-    val networkType: String, val internetValidated: Boolean, val powerSaveMode: Boolean
+    val networkType: String, val internetValidated: Boolean, val powerSaveMode: Boolean,
+    val displayRefreshRateHz: Float?
 )
 
 class DeviceMonitor(private val context: Context) {
@@ -90,7 +92,9 @@ class DeviceMonitor(private val context: Context) {
             used, total, readCpuUsage(), usedStorage, totalStorage, battery, bm.isCharging,
             batteryTemperature, thermal, Build.MANUFACTURER + " " + Build.MODEL,
             Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated,
-            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode,
+            (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate
         )
     }
 }
