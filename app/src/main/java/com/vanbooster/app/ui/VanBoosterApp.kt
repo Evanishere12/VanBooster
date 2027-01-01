@@ -95,6 +95,8 @@ fun VanBoosterApp() {
     }
     LaunchedEffect(tab) {
         while (tab == Tab.SETTINGS) {
+            dndAccess = DoNotDisturbAccess.hasAccess(context)
+            dndEnabled = DoNotDisturbAccess.isEnabled(context)
             shizukuStatus = ShizukuAccess.status()
             delay(2000)
         }
@@ -128,6 +130,16 @@ fun VanBoosterApp() {
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
                     { GameUsageAccess.openAccessSettings(context) },
+                    { DoNotDisturbAccess.openSettings(context) },
+                    { enabled ->
+                        if (!DoNotDisturbAccess.setEnabled(context, enabled)) {
+                            notice = "Grant notification policy access to control Do Not Disturb."
+                            DoNotDisturbAccess.openSettings(context)
+                        } else {
+                            dndEnabled = enabled
+                            notice = if (enabled) "Do Not Disturb enabled." else "Do Not Disturb disabled."
+                        }
+                    },
                     {
                         notice = ShizukuAccess.requestPermission()
                         shizukuStatus = ShizukuAccess.status()
@@ -348,8 +360,8 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
 
 @Composable
 private fun SettingsScreen(
-    device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean,
-    onRequestUsageAccess: () -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
+    device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean, dndAccess: Boolean, dndEnabled: Boolean,
+    onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
