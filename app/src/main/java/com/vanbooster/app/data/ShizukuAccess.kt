@@ -12,10 +12,18 @@ object ShizukuAccess {
                 "Shizuku service is not running"
             } else if (Shizuku.isPreV11()) {
                 "Shizuku service version is too old"
-            } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                "Connected • permission granted"
             } else {
-                "Connected • permission not granted"
+                val backend = when (Shizuku.getUid()) {
+                    0 -> "root"
+                    2000 -> "ADB shell"
+                    else -> "UID " + Shizuku.getUid()
+                }
+                val permission = if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                    "permission granted"
+                } else {
+                    "permission not granted"
+                }
+                "Connected • $backend • $permission"
             }
         } catch (_: SecurityException) {
             "Connected • permission not granted"
