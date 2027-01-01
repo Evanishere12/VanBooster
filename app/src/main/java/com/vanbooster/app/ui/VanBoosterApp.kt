@@ -24,6 +24,7 @@ import com.vanbooster.app.data.DeviceMonitor
 import com.vanbooster.app.data.DeviceSnapshot
 import com.vanbooster.app.data.GameRepository
 import com.vanbooster.app.data.GameUsageAccess
+import com.vanbooster.app.data.DoNotDisturbAccess
 import com.vanbooster.app.data.LaunchableApp
 import com.vanbooster.app.data.ShizukuAccess
 import com.vanbooster.app.data.ShizukuRuntime
@@ -49,6 +50,8 @@ fun VanBoosterApp() {
     var shizukuRuntimeInfo by remember { mutableStateOf("Not tested in this session.") }
     var foregroundGame by remember { mutableStateOf<String?>(null) }
     var usageAccess by remember { mutableStateOf(GameUsageAccess.hasAccess(context)) }
+    var dndAccess by remember { mutableStateOf(DoNotDisturbAccess.hasAccess(context)) }
+    var dndEnabled by remember { mutableStateOf(DoNotDisturbAccess.isEnabled(context)) }
 
     DisposableEffect(Unit) {
         val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -123,7 +126,7 @@ fun VanBoosterApp() {
                 Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
                 Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
                 Tab.SETTINGS -> SettingsScreen(
-                    device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess,
+                    device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
                     { GameUsageAccess.openAccessSettings(context) },
                     {
                         notice = ShizukuAccess.requestPermission()
@@ -357,7 +360,7 @@ private fun SettingsScreen(
             }
         }
         item { Detail("Device", device.device, "Android " + device.android) }
-        item { Detail("Shizuku connection", shizukuStatus,
+        item {\n            GlassPanel {\n                Text("Do Not Disturb", fontWeight = FontWeight.SemiBold)\n                Text(if (dndAccess) "Notification policy access is granted." else "Grant notification policy access to let VanBooster enable or disable DND when you choose.", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Row(verticalAlignment = Alignment.CenterVertically) {\n                    Text("Enable DND", Modifier.weight(1f))\n                    Switch(checked = dndEnabled, onCheckedChange = onDndChange, enabled = dndAccess)\n                }\n                OutlinedButton(onClick = onRequestDndAccess, modifier = Modifier.fillMaxWidth()) { Text(if (dndAccess) "Notification policy settings" else "Grant DND access") }\n            }\n        }\n        item { Detail("Shizuku connection", shizukuStatus,
             "Permission check only. No privileged system action is exposed yet.") }
         item {
             GlassPanel {
