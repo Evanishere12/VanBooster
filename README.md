@@ -24,7 +24,8 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 - Broad privileged system tuning beyond Android Game Mode. The Shizuku UserService only exposes validated Game Mode values and diagnostic information; it does not execute arbitrary user-provided commands.
 - FPS and numeric CPU/GPU temperature/clock telemetry. The CPU activity figure is system-wide and is not a per-game metric.
-- ICMP ping history and network speed testing. Android app-level network latency measurement is not currently included.
+- Approximate TCP connection latency measurement to Cloudflare 1.1.1.1:443 while the monitor is active. This is not ICMP ping or game-server latency; results depend on network routing and radio conditions.
+- ICMP ping history and throughput testing are not included.
 - Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
 - Signed release APK and AAB distribution.
 

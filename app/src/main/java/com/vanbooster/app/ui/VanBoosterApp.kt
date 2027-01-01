@@ -29,6 +29,8 @@ import com.vanbooster.app.data.LaunchableApp
 import com.vanbooster.app.data.ShizukuAccess
 import com.vanbooster.app.data.ShizukuRuntime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private enum class Tab { HOME, GAMES, MONITOR, SETTINGS }
@@ -384,6 +386,24 @@ private fun MonitorScreen(
     onEnabled: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit
 ) {
+    var latencyMs by remember { mutableStateOf<Long?>(null) }
+    var latencyStatus by remember { mutableStateOf("Measuring…") }
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val started = android.os.SystemClock.elapsedRealtime()
+                    java.net.Socket().use { socket ->
+                        socket.connect(java.net.InetSocketAddress("1.1.1.1", 443), 1800)
+                    }
+                    android.os.SystemClock.elapsedRealtime() - started
+                } catch (_: Exception) { null }
+            }
+            latencyMs = result
+            latencyStatus = if (result == null) "Unavailable" else "TCP connect"
+            delay(15000)
+        }
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             GlassPanel {
@@ -404,6 +424,8 @@ private fun MonitorScreen(
             "Battery sensor reading only; this is not CPU or GPU temperature.") }
         item { Detail("Network", device.networkType,
             if (device.internetValidated) "Android confirms internet connectivity" else "Internet access is not validated") }
+        item { Detail("Network latency estimate", latencyMs?.let { "$it ms" } ?: latencyStatus,
+            "TCP connection time to Cloudflare 1.1.1.1:443; this is not ICMP ping and can vary by routing, radio and server conditions.") }
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
         item { Detail("System battery saver", if (device.powerSaveMode) "Enabled" else "Disabled", "Android system power-saving mode status. VanBooster does not change this setting.") }
         item { Detail("Display refresh rate", device.displayRefreshRateHz?.let { String.format(Locale.US, "%.0f Hz", it) } ?: "Unavailable", "Current default display refresh rate reported by Android. The value may change with adaptive refresh-rate behavior.") }
