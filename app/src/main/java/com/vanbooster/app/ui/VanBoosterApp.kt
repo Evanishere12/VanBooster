@@ -3,6 +3,7 @@ package com.vanbooster.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,28 +69,31 @@ fun VanBoosterApp() {
         }
 
         GlassPanel {
-            Text(
-                text = "Ready when you are",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Your games and device insights, in one place.",
+                "Your games and device insights, in one place.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary)
+                Icon(
+                    Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
                 Text(
-                    text = "  Quick boost controls will appear here",
+                    "  Quick boost controls will appear here",
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
 
-        Text("DEVICE OVERVIEW", style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "DEVICE OVERVIEW",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricPanel(
@@ -120,7 +124,7 @@ fun VanBoosterApp() {
 }
 
 @Composable
-private fun GlassPanel(content: @Composable Column.() -> Unit) {
+private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
@@ -160,11 +164,17 @@ private fun MetricPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             icon()
-            Text(title, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(value, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
