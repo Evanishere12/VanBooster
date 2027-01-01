@@ -8,7 +8,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Live RAM usage, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
-- User-managed game library populated from launcher activities exposed by Android.
+- Searchable, user-managed game library populated from launcher activities exposed by Android.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
