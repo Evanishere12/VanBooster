@@ -1,180 +1,276 @@
 package com.vanbooster.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Gamepad
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import com.vanbooster.app.data.DeviceMonitor
+import com.vanbooster.app.data.DeviceSnapshot
+import com.vanbooster.app.data.GameRepository
+import com.vanbooster.app.data.LaunchableApp
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+private enum class Tab { HOME, GAMES, MONITOR, SETTINGS }
 
 @Composable
 fun VanBoosterApp() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surface
-                    )
-                )
-            )
-            .padding(horizontal = 20.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = "VANBOOSTER",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    text = "Gaming space",
-                    style = MaterialTheme.typography.headlineMedium
-                )
-            }
-            Icon(
-                imageVector = Icons.Rounded.Gamepad,
-                contentDescription = "Gaming",
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
+    val context = LocalContext.current
+    val monitor = remember { DeviceMonitor(context) }
+    val repository = remember { GameRepository(context) }
+    var device by remember { mutableStateOf(monitor.read()) }
+    var tab by remember { mutableStateOf(Tab.HOME) }
+    var autoRefresh by remember { mutableStateOf(true) }
+    var seconds by remember { mutableLongStateOf(0L) }
+    var timerRunning by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
+    var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
 
-        GlassPanel {
-            Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Your games and device insights, in one place.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    LaunchedEffect(autoRefresh) {
+        while (autoRefresh) { device = monitor.read(); delay(5000) }
+    }
+    LaunchedEffect(timerRunning) {
+        while (timerRunning) { delay(1000); seconds++ }
+    }
+    LaunchedEffect(tab) {
+        if (tab == Tab.GAMES) apps = repository.launchableApps()
+    }
+
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+        MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface,
+        MaterialTheme.colorScheme.background
+    )))) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("VANBOOSTER", color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text(when (tab) {
+                        Tab.HOME -> "Gaming space"; Tab.GAMES -> "Game library"
+                        Tab.MONITOR -> "Device monitor"; Tab.SETTINGS -> "Settings"
+                    }, style = MaterialTheme.typography.headlineMedium)
+                }
+                Icon(Icons.Rounded.SportsEsports, null, tint = MaterialTheme.colorScheme.primary)
+            }
             Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.Bolt,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    "  Quick boost controls will appear here",
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            when (tab) {
+                Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
+                    { timerRunning = !timerRunning }, { tab = Tab.GAMES },
+                    { tab = Tab.MONITOR }, notice) { name, ok ->
+                    notice = if (ok) "Launching " + name else "Unable to launch " + name
+                }
+                Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
+                Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
+                Tab.SETTINGS -> SettingsScreen(device, notice)
             }
         }
-
-        Text(
-            "DEVICE OVERVIEW",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricPanel(
-                modifier = Modifier.weight(1f),
-                icon = { Icon(Icons.Rounded.Memory, contentDescription = null) },
-                title = "Memory",
-                value = "Unavailable",
-                detail = "Monitoring setup pending"
-            )
-            MetricPanel(
-                modifier = Modifier.weight(1f),
-                icon = { Icon(Icons.Rounded.Thermostat, contentDescription = null) },
-                title = "Thermal",
-                value = "Unavailable",
-                detail = "Device data pending"
-            )
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBarItem(tab == Tab.HOME, { tab = Tab.HOME }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text("Home") })
+            NavigationBarItem(tab == Tab.GAMES, { tab = Tab.GAMES }, icon = { Icon(Icons.Rounded.SportsEsports, null) }, label = { Text("Games") })
+            NavigationBarItem(tab == Tab.MONITOR, { tab = Tab.MONITOR }, icon = { Icon(Icons.Rounded.MonitorHeart, null) }, label = { Text("Monitor") })
+            NavigationBarItem(tab == Tab.SETTINGS, { tab = Tab.SETTINGS }, icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
         }
+    }
+}
 
-        GlassPanel {
-            Text("Game library", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Your installed games and individual profiles will be managed here.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+@Composable
+private fun HomeScreen(
+    device: DeviceSnapshot, repository: GameRepository, seconds: Long, running: Boolean,
+    onTimer: () -> Unit, onGames: () -> Unit, onMonitor: () -> Unit,
+    notice: String, onLaunch: (String, Boolean) -> Unit
+) {
+    val gameList = remember { mutableStateOf(repository.games()) }
+    LaunchedEffect(Unit) { gameList.value = repository.games() }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item {
+            GlassPanel {
+                Text("Your gaming dashboard", style = MaterialTheme.typography.titleLarge)
+                Text("Games and device insights in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("No unsupported system changes are performed.")
+                }
+                OutlinedButton(onClick = onMonitor, modifier = Modifier.fillMaxWidth()) { Text("View device status") }
+            }
+        }
+        item {
+            Text("DEVICE OVERVIEW", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Metric(Modifier.weight(1f), Icons.Rounded.Memory, "RAM",
+                    device.usedRamMb.toString() + " MB", "of " + device.totalRamMb + " MB")
+                Metric(Modifier.weight(1f), Icons.Rounded.BatteryChargingFull, "Battery",
+                    device.batteryPercent.toString() + "%",
+                    if (device.charging) "Charging" else "Not charging")
+            }
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Metric(Modifier.weight(1f), Icons.Rounded.Thermostat, "Thermal",
+                    device.thermal, "Android status")
+                Metric(Modifier.weight(1f), Icons.Rounded.Storage, "Storage",
+                    String.format(Locale.US, "%.1f GB", device.storageUsedGb),
+                    String.format(Locale.US, "of %.1f GB", device.storageTotalGb))
+            }
+        }
+        item {
+            GlassPanel {
+                Text("Gaming session", style = MaterialTheme.typography.titleMedium)
+                Text(String.format(Locale.US, "%02d:%02d:%02d",
+                    seconds / 3600, (seconds / 60) % 60, seconds % 60),
+                    style = MaterialTheme.typography.headlineMedium)
+                Button(onClick = onTimer, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (running) "Pause timer" else "Start timer")
+                }
+            }
+        }
+        item {
+            GlassPanel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your games", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(gameList.value.size.toString() + " saved", color = MaterialTheme.colorScheme.primary)
+                }
+                if (gameList.value.isEmpty()) Text("Select apps in Game Library to add them here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                gameList.value.take(5).forEach { app ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        onLaunch(app.label, repository.launch(app.packageName))
+                    }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text(app.label, Modifier.weight(1f))
+                        Text("Launch", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                OutlinedButton(onClick = onGames, modifier = Modifier.fillMaxWidth()) { Text("Manage game library") }
+            }
+        }
+        item { Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, onNotice: (String) -> Unit) {
+    var refresh by remember { mutableIntStateOf(0) }
+    val selected = apps.count { repository.selected(it.packageName) }
+    Column(Modifier.fillMaxSize()) {
+        Text("Select launchable apps to add them to your library. Android does not reliably label every app as a game.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(selected.toString() + " selected • " + apps.size + " launchable apps", color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(apps, key = { it.packageName }) { app ->
+                var checked by remember(app.packageName, refresh) { mutableStateOf(repository.selected(app.packageName)) }
+                GlassPanel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(app.label, fontWeight = FontWeight.SemiBold)
+                            Text(app.packageName, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked, {
+                            checked = it
+                            repository.select(app.packageName, it)
+                            refresh++
+                            onNotice(if (it) "Added " + app.label else "Removed " + app.label)
+                        })
+                    }
+                    if (checked) OutlinedButton(onClick = {
+                        val ok = repository.launch(app.packageName)
+                        onNotice(if (ok) "Launching " + app.label else "Could not launch " + app.label)
+                    }) { Text("Launch") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (Boolean) -> Unit) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            GlassPanel {
+                Text("Live device information", style = MaterialTheme.typography.titleLarge)
+                Text("Refreshes every five seconds when enabled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Auto refresh", Modifier.weight(1f)); Switch(enabled, onEnabled)
+                }
+            }
+        }
+        item { Detail("Memory", device.usedRamMb.toString() + " MB used", device.totalRamMb.toString() + " MB total") }
+        item { Detail("Storage", String.format(Locale.US, "%.2f GB used", device.storageUsedGb),
+            String.format(Locale.US, "%.2f GB total", device.storageTotalGb)) }
+        item { Detail("Battery", device.batteryPercent.toString() + "%",
+            if (device.charging) "Charging" else "Not charging") }
+        item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
+        item { Detail("Device", device.device, "Android " + device.android) }
+        item { Detail("FPS and ping", "Not available yet", "Dedicated measurement integrations are still pending.") }
+    }
+}
+
+@Composable
+private fun SettingsScreen(device: DeviceSnapshot, notice: String) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            GlassPanel {
+                Text("Platform capabilities", style = MaterialTheme.typography.titleLarge)
+                Text("This build uses standard Android APIs. Shizuku-powered operations are not enabled yet; no privileged system changes are being claimed.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { Detail("Device", device.device, "Android " + device.android) }
+        item { Detail("Current status", "Standard monitoring", notice) }
+        item {
+            GlassPanel {
+                Text("About VanBooster", fontWeight = FontWeight.SemiBold)
+                Text("Version 0.1.0 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Detail(title: String, value: String, detail: String) {
+    GlassPanel {
+        Text(title, color = MaterialTheme.colorScheme.primary)
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Metric(modifier: Modifier, icon: ImageVector, title: String, value: String, detail: String) {
+    Card(modifier, shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-        )
-    ) {
-        Column(modifier = Modifier.padding(18.dp), content = content)
-    }
-}
-
-@Composable
-private fun MetricPanel(
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-    title: String,
-    value: String,
-    detail: String
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            icon()
-            Text(
-                title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(value, style = MaterialTheme.typography.titleMedium)
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))) {
+        Column(Modifier.padding(16.dp), content = content)
     }
 }
