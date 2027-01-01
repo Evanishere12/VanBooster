@@ -11,16 +11,17 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start/pause.
+- Shizuku service detection and explicit permission-request flow.
 
 ## In progress / not yet available
 
-- Shizuku user-service integration and privileged operations.
+- Shizuku user-service operations. The current Shizuku integration checks service availability and requests permission only; it does not yet execute privileged commands.
 - FPS and numeric CPU/GPU temperature/clock telemetry.
 - Ping history and network speed testing.
 - DND, notification filtering, screen recording shortcuts, per-game system profiles, automatic game detection, and background process controls.
 - Signed release APK and AAB distribution.
 
-Features are not represented as operational until implemented and tested. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries.
+Features are not represented as operational until implemented and tested. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries; ADB-backed and root-backed sessions have different privileges.
 
 ## Build
 
@@ -38,7 +39,12 @@ GitHub Actions builds a debug APK on pushes, pull requests, and manual dispatch.
 
 ## Privacy
 
-The current app does not request broad package visibility, usage access, notification access, accessibility access, or Shizuku privileges. App selections are stored in local app preferences.
+The current app does not request broad package visibility, usage access, notification access, or accessibility access. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
+
+## Dependencies and attribution
+
+- AndroidX / Jetpack Compose and Material icons.
+- Shizuku API and provider by RikkaApps, version 13.1.5. See the [official Shizuku API developer guide](https://github.com/RikkaApps/Shizuku-API).
 
 ## License
 
