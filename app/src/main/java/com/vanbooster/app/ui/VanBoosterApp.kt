@@ -36,7 +36,8 @@ fun VanBoosterApp() {
     var device by remember { mutableStateOf(monitor.read()) }
     var tab by remember { mutableStateOf(Tab.HOME) }
     var autoRefresh by remember { mutableStateOf(true) }
-    var seconds by remember { mutableLongStateOf(0L) }
+    val sessionPrefs = remember { context.getSharedPreferences("vanbooster_session", android.content.Context.MODE_PRIVATE) }
+    var seconds by remember { mutableLongStateOf(sessionPrefs.getLong("elapsed_seconds", 0L)) }
     var timerRunning by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
@@ -46,7 +47,11 @@ fun VanBoosterApp() {
         while (autoRefresh) { device = monitor.read(); delay(5000) }
     }
     LaunchedEffect(timerRunning) {
-        while (timerRunning) { delay(1000); seconds++ }
+        while (timerRunning) {
+            delay(1000)
+            seconds++
+            sessionPrefs.edit().putLong("elapsed_seconds", seconds).apply()
+        }
     }
     LaunchedEffect(tab) {
         if (tab == Tab.GAMES) apps = repository.launchableApps()
@@ -77,7 +82,7 @@ fun VanBoosterApp() {
             Spacer(Modifier.height(16.dp))
             when (tab) {
                 Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
-                    { timerRunning = !timerRunning }, { tab = Tab.GAMES },
+                    { timerRunning = !timerRunning }, { seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
                     { tab = Tab.MONITOR }, notice) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
@@ -101,7 +106,7 @@ fun VanBoosterApp() {
 @Composable
 private fun HomeScreen(
     device: DeviceSnapshot, repository: GameRepository, seconds: Long, running: Boolean,
-    onTimer: () -> Unit, onGames: () -> Unit, onMonitor: () -> Unit,
+    onTimer: () -> Unit, onResetTimer: () -> Unit, onGames: () -> Unit, onMonitor: () -> Unit,
     notice: String, onLaunch: (String, Boolean) -> Unit
 ) {
     val gameList = remember { mutableStateOf(repository.games()) }
@@ -144,8 +149,11 @@ private fun HomeScreen(
                 Text(String.format(Locale.US, "%02d:%02d:%02d",
                     seconds / 3600, (seconds / 60) % 60, seconds % 60),
                     style = MaterialTheme.typography.headlineMedium)
-                Button(onClick = onTimer, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (running) "Pause timer" else "Start timer")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onTimer, modifier = Modifier.weight(1f)) {
+                        Text(if (running) "Pause timer" else "Start timer")
+                    }
+                    OutlinedButton(onClick = onResetTimer) { Text("Reset") }
                 }
             }
         }
