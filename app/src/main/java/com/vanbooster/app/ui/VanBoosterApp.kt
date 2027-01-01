@@ -22,6 +22,7 @@ import com.vanbooster.app.data.DeviceMonitor
 import com.vanbooster.app.data.DeviceSnapshot
 import com.vanbooster.app.data.GameRepository
 import com.vanbooster.app.data.LaunchableApp
+import com.vanbooster.app.data.ShizukuAccess
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -39,6 +40,7 @@ fun VanBoosterApp() {
     var timerRunning by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
+    var shizukuStatus by remember { mutableStateOf(ShizukuAccess.status()) }
 
     LaunchedEffect(autoRefresh) {
         while (autoRefresh) { device = monitor.read(); delay(5000) }
@@ -48,6 +50,12 @@ fun VanBoosterApp() {
     }
     LaunchedEffect(tab) {
         if (tab == Tab.GAMES) apps = repository.launchableApps()
+    }
+    LaunchedEffect(tab) {
+        while (tab == Tab.SETTINGS) {
+            shizukuStatus = ShizukuAccess.status()
+            delay(2000)
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
@@ -75,7 +83,10 @@ fun VanBoosterApp() {
                 }
                 Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
                 Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
-                Tab.SETTINGS -> SettingsScreen(device, notice)
+                Tab.SETTINGS -> SettingsScreen(device, notice, shizukuStatus) {
+                    notice = ShizukuAccess.requestPermission()
+                    shizukuStatus = ShizukuAccess.status()
+                }
             }
         }
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -223,7 +234,9 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
 }
 
 @Composable
-private fun SettingsScreen(device: DeviceSnapshot, notice: String) {
+private fun SettingsScreen(
+    device: DeviceSnapshot, notice: String, shizukuStatus: String, onRequestShizuku: () -> Unit
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             GlassPanel {
@@ -233,6 +246,19 @@ private fun SettingsScreen(device: DeviceSnapshot, notice: String) {
             }
         }
         item { Detail("Device", device.device, "Android " + device.android) }
+        item { Detail("Shizuku connection", shizukuStatus,
+            "Permission check only. No privileged system action is exposed yet.") }
+        item {
+            GlassPanel {
+                Text("Shizuku access", fontWeight = FontWeight.SemiBold)
+                Text("Start Shizuku separately, then request VanBooster permission. ADB and root sessions have different capabilities.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onRequestShizuku, modifier = Modifier.fillMaxWidth()) {
+                    Text("Request Shizuku permission")
+                }
+            }
+        }
         item { Detail("Current status", "Standard monitoring", notice) }
         item {
             GlassPanel {
