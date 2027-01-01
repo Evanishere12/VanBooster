@@ -81,6 +81,16 @@ fun VanBoosterApp() {
         if (tab == Tab.GAMES) apps = repository.launchableApps()
     }
     LaunchedEffect(tab) {
+        while (tab == Tab.HOME || tab == Tab.GAMES) {
+            usageAccess = GameUsageAccess.hasAccess(context)
+            val packageName = GameUsageAccess.foregroundPackage(context)
+            foregroundGame = if (packageName != null && repository.selected(packageName)) {
+                repository.games().firstOrNull { it.packageName == packageName }?.label
+            } else null
+            delay(3000)
+        }
+    }
+    LaunchedEffect(tab) {
         while (tab == Tab.SETTINGS) {
             shizukuStatus = ShizukuAccess.status()
             delay(2000)
@@ -114,6 +124,7 @@ fun VanBoosterApp() {
                 Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess,
+                    { GameUsageAccess.openAccessSettings(context) },
                     {
                         notice = ShizukuAccess.requestPermission()
                         shizukuStatus = ShizukuAccess.status()
@@ -334,8 +345,8 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
 
 @Composable
 private fun SettingsScreen(
-    device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String,
-    onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
+    device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean,
+    onRequestUsageAccess: () -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
