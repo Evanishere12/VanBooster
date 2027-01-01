@@ -84,8 +84,8 @@ fun VanBoosterApp() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-        MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface,
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+        MaterialTheme.colorScheme.background, androidx.compose.ui.graphics.Color(0xFF101D31),
         MaterialTheme.colorScheme.background
     )))) {
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp)) {
@@ -124,7 +124,7 @@ fun VanBoosterApp() {
                 )
             }
         }
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f), tonalElevation = 0.dp) {
             NavigationBarItem(tab == Tab.HOME, { tab = Tab.HOME }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text("Home") })
             NavigationBarItem(tab == Tab.GAMES, { tab = Tab.GAMES }, icon = { Icon(Icons.Rounded.SportsEsports, null) }, label = { Text("Games") })
             NavigationBarItem(tab == Tab.MONITOR, { tab = Tab.MONITOR }, icon = { Icon(Icons.Rounded.MonitorHeart, null) }, label = { Text("Monitor") })
@@ -384,8 +384,12 @@ private fun Detail(title: String, value: String, detail: String) {
 @Composable
 private fun Metric(modifier: Modifier, icon: ImageVector, title: String, value: String, detail: String) {
     Card(modifier, shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xD91A2A40)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Brush.linearGradient(listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+        )))) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
             Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -398,8 +402,16 @@ private fun Metric(modifier: Modifier, icon: ImageVector, title: String, value: 
 @Composable
 private fun GlassPanel(content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))) {
-        Column(Modifier.padding(16.dp), content = content)
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xD9142235)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Brush.linearGradient(listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.62f),
+            androidx.compose.ui.graphics.Color(0x665A7B9E),
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f)
+        )))) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
+            androidx.compose.ui.graphics.Color(0x332C6384),
+            androidx.compose.ui.graphics.Color.Transparent,
+            androidx.compose.ui.graphics.Color(0x1A7763B8)
+        ))).padding(16.dp), content = content)
     }
 }
