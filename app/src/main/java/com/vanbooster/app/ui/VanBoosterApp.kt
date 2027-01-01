@@ -288,7 +288,7 @@ private fun SettingsScreen(
         item {
             GlassPanel {
                 Text("About VanBooster", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.1.0 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.2.0 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
