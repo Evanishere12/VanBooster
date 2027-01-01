@@ -7,6 +7,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Dark glass-inspired dashboard and bottom navigation.
 - Live RAM usage, storage usage, battery percentage/charging state, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
+- Active network transport and Android-validated internet connectivity status (not a ping or speed test).
 - User-managed game library populated from launcher activities exposed by Android.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
@@ -39,7 +40,7 @@ GitHub Actions builds a debug APK on pushes, pull requests, and manual dispatch.
 
 ## Privacy
 
-The current app does not request broad package visibility, usage access, notification access, or accessibility access. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
+The current app does not request internet access, broad package visibility, usage access, notification access, or accessibility access. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
 
 ## Dependencies and attribution
 
