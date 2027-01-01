@@ -125,7 +125,7 @@ fun VanBoosterApp() {
                     { tab = Tab.MONITOR }, notice, foregroundGame) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
-                Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
+                Tab.GAMES -> GamesScreen(apps, repository, context) { notice = it }
                 Tab.MONITOR -> MonitorScreen(
                     device, autoRefresh, usageAccess,
                     { autoRefresh = it },
@@ -281,7 +281,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, onNotice: (String) -> Unit) {
+private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, context: android.content.Context, onNotice: (String) -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     val selected = apps.count { repository.selected(it.packageName) }
@@ -347,7 +347,7 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, o
                         }
                         var expanded by remember(app.packageName) { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Local profile", Modifier.weight(1f),
+                            Text("Game profile", Modifier.weight(1f),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Box {
                                 OutlinedButton(onClick = { expanded = true }) { Text(profile) }
@@ -357,7 +357,13 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, o
                                             profile = option
                                             repository.setProfile(app.packageName, option)
                                             expanded = false
-                                            onNotice("$option profile saved for ${app.label}. This is a preference only; it does not change Android system settings.")
+                                            val androidMode = when (option) {
+                                                "Performance" -> "performance"
+                                                "Battery saver" -> "battery"
+                                                else -> "standard"
+                                            }
+                                            onNotice("$option selected for ${app.label}. Requesting Android Game Mode through Shizuku…")
+                                            ShizukuRuntime.applyGameMode(context, app.packageName, androidMode, onNotice)
                                         })
                                     }
                                 }
@@ -410,7 +416,8 @@ private fun MonitorScreen(
                 OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }
             }
         }
-        item { Detail("FPS and ping", "Not available yet", "Dedicated measurement integrations are still pending.") }
+        item { Detail("FPS and frame time", "Unavailable", "Android does not expose reliable per-game FPS/frame-time telemetry to ordinary apps. No synthetic readings are shown.") }
+        item { Detail("GPU metrics", "Unavailable", "GPU temperature and utilization are vendor-specific and not consistently exposed by public Android APIs.") }
     }
 }
 
@@ -423,7 +430,7 @@ private fun SettingsScreen(
         item {
             GlassPanel {
                 Text("Platform capabilities", style = MaterialTheme.typography.titleLarge)
-                Text("This build uses standard Android APIs. Shizuku-powered operations are not enabled yet; no privileged system changes are being claimed.",
+                Text("VanBooster uses Android APIs and optional Shizuku shell access for explicitly requested Game Mode changes. Unsupported tuning is not simulated.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -440,7 +447,7 @@ private fun SettingsScreen(
             }
         }
         item { Detail("Shizuku connection", shizukuStatus,
-            "Permission check only. No privileged system action is exposed yet.") }
+            "Optional Shizuku bridge for supported Android Game Mode requests. Other privileged tuning is not exposed.") }
         item {
             GlassPanel {
                 Text("Shizuku access", fontWeight = FontWeight.SemiBold)

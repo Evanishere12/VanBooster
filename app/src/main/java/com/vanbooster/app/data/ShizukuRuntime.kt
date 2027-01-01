@@ -57,6 +57,53 @@ object ShizukuRuntime {
         }
     }
 
+    fun applyGameMode(context: Context, packageName: String, mode: String, onResult: (String) -> Unit) {
+        if (!Shizuku.pingBinder()) {
+            onResult("Start Shizuku before applying Android Game Mode.")
+            return
+        }
+        if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onResult("Grant VanBooster Shizuku permission first.")
+            return
+        }
+        if (mode !in setOf("standard", "performance", "battery")) {
+            onResult("Unsupported Android Game Mode.")
+            return
+        }
+        disconnect()
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, VanBoosterUserService::class.java.name)
+        ).daemon(false).tag("vanbooster-game-mode").version(2)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (service == null) {
+                    onResult("Shizuku UserService did not provide a binder.")
+                    return
+                }
+                try {
+                    val remote = IVanBoosterUserService.Stub.asInterface(service)
+                    onResult(remote.setGameMode(packageName, mode))
+                } catch (e: Exception) {
+                    onResult("Game Mode request failed: " + (e.message ?: e.javaClass.simpleName))
+                } finally {
+                    disconnect()
+                }
+            }
+            override fun onServiceDisconnected(name: ComponentName?) {
+                onResult("Shizuku UserService disconnected.")
+            }
+        }
+        activeArgs = args
+        activeConnection = connection
+        try {
+            Shizuku.bindUserService(args, connection)
+        } catch (e: Exception) {
+            activeArgs = null
+            activeConnection = null
+            onResult("Unable to bind Shizuku UserService: " + (e.message ?: e.javaClass.simpleName))
+        }
+    }
+
     fun disconnect() {
         val args = activeArgs
         val connection = activeConnection
