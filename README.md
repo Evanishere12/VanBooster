@@ -15,6 +15,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
+- Local gaming-session history (up to 30 records), including session label, duration, and end time; history can be cleared from the dashboard.
 - Per-game local profile labels: Balanced, Performance, and Battery saver. These are saved preferences only; they do not change Android settings or promise performance gains.
 - Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.
 - Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
@@ -23,7 +24,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 - Privileged system tuning and device-setting changes. The current UserService is diagnostic-only; it does not modify device settings or execute arbitrary commands.
 - FPS and numeric CPU/GPU temperature/clock telemetry. The CPU activity figure is system-wide and is not a per-game metric.
-- Ping history and network speed testing.
+- ICMP ping history and network speed testing. Android app-level network latency measurement is not currently included.
 - Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
 - Signed release APK and AAB distribution.
 

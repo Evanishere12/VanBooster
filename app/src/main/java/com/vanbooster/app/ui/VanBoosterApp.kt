@@ -121,7 +121,7 @@ fun VanBoosterApp() {
             Spacer(Modifier.height(16.dp))
             when (tab) {
                 Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
-                    { timerRunning = !timerRunning }, { timerRunning = false; seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
+                    { timerRunning = !timerRunning }, { timerRunning = false; repository.recordSession(foregroundGame ?: "Gaming session", seconds); seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
                     { tab = Tab.MONITOR }, notice, foregroundGame) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
@@ -218,6 +218,40 @@ private fun HomeScreen(
                         Text(if (running) "Pause timer" else "Start timer")
                     }
                     OutlinedButton(onClick = onResetTimer) { Text("Reset") }
+                }
+            }
+        }
+        item {
+            val history = repository.recentSessions()
+            GlassPanel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent sessions", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(history.size.toString() + " saved", color = MaterialTheme.colorScheme.primary)
+                }
+                if (history.isEmpty()) {
+                    Text("Completed sessions appear here after you press Reset on the session timer.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    history.take(5).forEach { record ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(record.gameName, fontWeight = FontWeight.SemiBold)
+                                Text(java.text.SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+                                    .format(java.util.Date(record.endedAtMillis)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            val h = record.durationSeconds / 3600
+                            val m = (record.durationSeconds / 60) % 60
+                            val s = record.durationSeconds % 60
+                            Text(String.format(Locale.US, "%02d:%02d:%02d", h, m, s),
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    TextButton(onClick = { repository.clearSessionHistory() }) {
+                        Text("Clear history")
+                    }
                 }
             }
         }
