@@ -200,10 +200,33 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, o
                             onNotice(if (it) "Added " + app.label else "Removed " + app.label)
                         })
                     }
-                    if (checked) OutlinedButton(onClick = {
-                        val ok = repository.launch(app.packageName)
-                        onNotice(if (ok) "Launching " + app.label else "Could not launch " + app.label)
-                    }) { Text("Launch") }
+                    if (checked) {
+                        OutlinedButton(onClick = {
+                            val ok = repository.launch(app.packageName)
+                            onNotice(if (ok) "Launching " + app.label else "Could not launch " + app.label)
+                        }) { Text("Launch") }
+                        var profile by remember(app.packageName, refresh) {
+                            mutableStateOf(repository.profile(app.packageName))
+                        }
+                        var expanded by remember(app.packageName) { mutableStateOf(false) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Local profile", Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box {
+                                OutlinedButton(onClick = { expanded = true }) { Text(profile) }
+                                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                    listOf("Balanced", "Performance", "Battery saver").forEach { option ->
+                                        DropdownMenuItem(text = { Text(option) }, onClick = {
+                                            profile = option
+                                            repository.setProfile(app.packageName, option)
+                                            expanded = false
+                                            onNotice("$option profile saved for ${app.label}. This is a preference only; it does not change Android system settings.")
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
