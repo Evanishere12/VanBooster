@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.vanbooster.app.data.DeviceMonitor
 import com.vanbooster.app.data.DeviceSnapshot
 import com.vanbooster.app.data.GameRepository
+import com.vanbooster.app.data.GameUsageAccess
 import com.vanbooster.app.data.LaunchableApp
 import com.vanbooster.app.data.ShizukuAccess
 import com.vanbooster.app.data.ShizukuRuntime
@@ -46,6 +47,8 @@ fun VanBoosterApp() {
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
     var shizukuStatus by remember { mutableStateOf(ShizukuAccess.status()) }
     var shizukuRuntimeInfo by remember { mutableStateOf("Not tested in this session.") }
+    var foregroundGame by remember { mutableStateOf<String?>(null) }
+    var usageAccess by remember { mutableStateOf(GameUsageAccess.hasAccess(context)) }
 
     DisposableEffect(Unit) {
         val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -104,13 +107,13 @@ fun VanBoosterApp() {
             when (tab) {
                 Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
                     { timerRunning = !timerRunning }, { timerRunning = false; seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
-                    { tab = Tab.MONITOR }, notice) { name, ok ->
+                    { tab = Tab.MONITOR }, notice, foregroundGame) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
                 Tab.GAMES -> GamesScreen(apps, repository) { notice = it }
                 Tab.MONITOR -> MonitorScreen(device, autoRefresh) { autoRefresh = it }
                 Tab.SETTINGS -> SettingsScreen(
-                    device, notice, shizukuStatus, shizukuRuntimeInfo,
+                    device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess,
                     {
                         notice = ShizukuAccess.requestPermission()
                         shizukuStatus = ShizukuAccess.status()
@@ -137,7 +140,7 @@ fun VanBoosterApp() {
 private fun HomeScreen(
     device: DeviceSnapshot, repository: GameRepository, seconds: Long, running: Boolean,
     onTimer: () -> Unit, onResetTimer: () -> Unit, onGames: () -> Unit, onMonitor: () -> Unit,
-    notice: String, onLaunch: (String, Boolean) -> Unit
+    notice: String, foregroundGame: String?, onLaunch: (String, Boolean) -> Unit
 ) {
     val gameList = remember { mutableStateOf(repository.games()) }
     LaunchedEffect(Unit) { gameList.value = repository.games() }
@@ -150,7 +153,7 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("No unsupported system changes are performed.")
+                    Text("No unsupported system changes are performed.")\n                Text("Detected game: " + (foregroundGame ?: "No selected game detected"), color = MaterialTheme.colorScheme.primary)
                 }
                 OutlinedButton(onClick = onMonitor, modifier = Modifier.fillMaxWidth()) { Text("View device status") }
             }
@@ -314,7 +317,7 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
                 }
             }
         }
-        item { Detail("Memory", device.usedRamMb.toString() + " MB used", device.totalRamMb.toString() + " MB total") }
+        item { Detail("CPU usage", device.cpuUsagePercent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "Unavailable", "Best-effort system CPU activity sample; not per-game CPU usage.") }\n        item { Detail("Memory", device.usedRamMb.toString() + " MB used", device.totalRamMb.toString() + " MB total") }
         item { Detail("Storage", String.format(Locale.US, "%.2f GB used", device.storageUsedGb),
             String.format(Locale.US, "%.2f GB total", device.storageTotalGb)) }
         item { Detail("Battery", device.batteryPercent.toString() + "%",
@@ -324,7 +327,7 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
         item { Detail("Network", device.networkType,
             if (device.internetValidated) "Android confirms internet connectivity" else "Internet access is not validated") }
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
-        item { Detail("Device", device.device, "Android " + device.android) }
+        item { Detail("Device", device.device, "Android " + device.android) }\n        item {\n            GlassPanel {\n                Text("Automatic game detection", fontWeight = FontWeight.SemiBold)\n                Text(if (usageAccess) "Usage access is enabled. VanBooster can identify the current foreground app and match it against your selected games." else "Usage access is off. Enable it to let VanBooster detect when one of your selected games is open.", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Spacer(Modifier.height(8.dp))\n                OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }\n            }\n        }
         item { Detail("FPS and ping", "Not available yet", "Dedicated measurement integrations are still pending.") }
     }
 }
