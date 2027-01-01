@@ -204,14 +204,45 @@ private fun HomeScreen(
 @Composable
 private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, onNotice: (String) -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
     val selected = apps.count { repository.selected(it.packageName) }
+    val filteredApps = remember(apps, searchQuery, refresh) {
+        apps.filter { app ->
+            app.label.contains(searchQuery.trim(), ignoreCase = true) ||
+                app.packageName.contains(searchQuery.trim(), ignoreCase = true)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Text("Select launchable apps to add them to your library. Android does not reliably label every app as a game.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text(selected.toString() + " selected • " + apps.size + " launchable apps", color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search apps") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                }
+            }
+        )
+        Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(apps, key = { it.packageName }) { app ->
+            if (filteredApps.isEmpty()) {
+                item {
+                    GlassPanel {
+                        Text(if (apps.isEmpty()) "No launchable apps were found." else "No apps match your search.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            items(filteredApps, key = { it.packageName }) { app ->
                 var checked by remember(app.packageName, refresh) { mutableStateOf(repository.selected(app.packageName)) }
                 GlassPanel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
