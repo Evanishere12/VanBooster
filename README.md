@@ -4,7 +4,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 ## Implemented in this development build
 
-- Dark glass-inspired dashboard and bottom navigation.
+- Refined liquid-glass-inspired dark dashboard and bottom navigation, with translucent layered panels, cyan/violet edge highlights, and gradient lighting. Effects are Compose-drawn for lightweight rendering; they do not use expensive real-time backdrop blur or optical refraction.
 - Live RAM usage, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
