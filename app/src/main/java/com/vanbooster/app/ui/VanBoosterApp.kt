@@ -179,7 +179,8 @@ private fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("No unsupported system changes are performed.")\n                Text("Detected game: " + (foregroundGame ?: "No selected game detected"), color = MaterialTheme.colorScheme.primary)
+                    Text("No unsupported system changes are performed.")
+                Text("Detected game: " + (foregroundGame ?: "No selected game detected"), color = MaterialTheme.colorScheme.primary)
                 }
                 OutlinedButton(onClick = onMonitor, modifier = Modifier.fillMaxWidth()) { Text("View device status") }
             }
@@ -343,7 +344,8 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
                 }
             }
         }
-        item { Detail("CPU usage", device.cpuUsagePercent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "Unavailable", "Best-effort system CPU activity sample; not per-game CPU usage.") }\n        item { Detail("Memory", device.usedRamMb.toString() + " MB used", device.totalRamMb.toString() + " MB total") }
+        item { Detail("CPU usage", device.cpuUsagePercent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "Unavailable", "Best-effort system CPU activity sample; not per-game CPU usage.") }
+        item { Detail("Memory", device.usedRamMb.toString() + " MB used", device.totalRamMb.toString() + " MB total") }
         item { Detail("Storage", String.format(Locale.US, "%.2f GB used", device.storageUsedGb),
             String.format(Locale.US, "%.2f GB total", device.storageTotalGb)) }
         item { Detail("Battery", device.batteryPercent.toString() + "%",
@@ -353,7 +355,15 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
         item { Detail("Network", device.networkType,
             if (device.internetValidated) "Android confirms internet connectivity" else "Internet access is not validated") }
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
-        item { Detail("Device", device.device, "Android " + device.android) }\n        item {\n            GlassPanel {\n                Text("Automatic game detection", fontWeight = FontWeight.SemiBold)\n                Text(if (usageAccess) "Usage access is enabled. VanBooster can identify the current foreground app and match it against your selected games." else "Usage access is off. Enable it to let VanBooster detect when one of your selected games is open.", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Spacer(Modifier.height(8.dp))\n                OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }\n            }\n        }
+        item { Detail("Device", device.device, "Android " + device.android) }
+        item {
+            GlassPanel {
+                Text("Automatic game detection", fontWeight = FontWeight.SemiBold)
+                Text(if (usageAccess) "Usage access is enabled. VanBooster can identify the current foreground app and match it against your selected games." else "Usage access is off. Enable it to let VanBooster detect when one of your selected games is open.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }
+            }
+        }
         item { Detail("FPS and ping", "Not available yet", "Dedicated measurement integrations are still pending.") }
     }
 }
@@ -372,7 +382,18 @@ private fun SettingsScreen(
             }
         }
         item { Detail("Device", device.device, "Android " + device.android) }
-        item {\n            GlassPanel {\n                Text("Do Not Disturb", fontWeight = FontWeight.SemiBold)\n                Text(if (dndAccess) "Notification policy access is granted." else "Grant notification policy access to let VanBooster enable or disable DND when you choose.", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Row(verticalAlignment = Alignment.CenterVertically) {\n                    Text("Enable DND", Modifier.weight(1f))\n                    Switch(checked = dndEnabled, onCheckedChange = onDndChange, enabled = dndAccess)\n                }\n                OutlinedButton(onClick = onRequestDndAccess, modifier = Modifier.fillMaxWidth()) { Text(if (dndAccess) "Notification policy settings" else "Grant DND access") }\n            }\n        }\n        item { Detail("Shizuku connection", shizukuStatus,
+        item {
+            GlassPanel {
+                Text("Do Not Disturb", fontWeight = FontWeight.SemiBold)
+                Text(if (dndAccess) "Notification policy access is granted." else "Grant notification policy access to let VanBooster enable or disable DND when you choose.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Enable DND", Modifier.weight(1f))
+                    Switch(checked = dndEnabled, onCheckedChange = onDndChange, enabled = dndAccess)
+                }
+                OutlinedButton(onClick = onRequestDndAccess, modifier = Modifier.fillMaxWidth()) { Text(if (dndAccess) "Notification policy settings" else "Grant DND access") }
+            }
+        }
+        item { Detail("Shizuku connection", shizukuStatus,
             "Permission check only. No privileged system action is exposed yet.") }
         item {
             GlassPanel {
