@@ -8,12 +8,14 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Live RAM usage, best-effort total CPU activity from `/proc/stat` when readable, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
-- Searchable, user-managed game library populated from launcher activities exposed by Android.\n- Optional foreground-game detection using Android Usage Access; the user must explicitly enable this special access in system settings. Detection is best-effort and only labels apps the user selected.
+- Searchable, user-managed game library populated from launcher activities exposed by Android.
+- Optional foreground-game detection using Android Usage Access; the user must explicitly enable this special access in system settings. Detection is best-effort and only labels apps the user selected.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
 - Per-game local profile labels: Balanced, Performance, and Battery saver. These are saved preferences only; they do not change Android settings or promise performance gains.
-- Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.\n- Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
+- Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.
+- Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
 
 ## In progress / not yet available
 
@@ -41,7 +43,7 @@ GitHub Actions builds a debug APK on pushes, pull requests, and manual dispatch.
 
 ## Privacy
 
-The current app does not request internet access, broad package visibility, usage access, notification access, or accessibility access. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
+The current app does not request internet access, notification-listener access, or accessibility access. Usage Access and notification-policy access are opt-in special permissions opened through Android settings. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
 
 ## Dependencies and attribution
 
