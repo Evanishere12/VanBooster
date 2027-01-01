@@ -84,7 +84,7 @@ fun VanBoosterApp() {
         if (tab == Tab.GAMES) apps = repository.launchableApps()
     }
     LaunchedEffect(tab) {
-        while (tab == Tab.HOME || tab == Tab.GAMES) {
+        while (tab == Tab.HOME || tab == Tab.GAMES || tab == Tab.MONITOR) {
             usageAccess = GameUsageAccess.hasAccess(context)
             val packageName = GameUsageAccess.foregroundPackage(context)
             foregroundGame = if (packageName != null && repository.selected(packageName)) {
