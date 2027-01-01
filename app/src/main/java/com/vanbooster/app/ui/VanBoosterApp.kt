@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +44,23 @@ fun VanBoosterApp() {
     var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
     var shizukuStatus by remember { mutableStateOf(ShizukuAccess.status()) }
+
+    DisposableEffect(Unit) {
+        val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == ShizukuAccess.REQUEST_CODE) {
+                shizukuStatus = ShizukuAccess.status()
+                notice = if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    "Shizuku permission granted. No system tuning is enabled yet."
+                } else {
+                    "Shizuku permission was not granted."
+                }
+            }
+        }
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+        onDispose {
+            Shizuku.removeRequestPermissionResultListener(permissionListener)
+        }
+    }
 
     LaunchedEffect(autoRefresh) {
         while (autoRefresh) { device = monitor.read(); delay(5000) }
