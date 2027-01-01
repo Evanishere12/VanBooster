@@ -51,6 +51,9 @@ fun VanBoosterApp() {
     var shizukuStatus by remember { mutableStateOf(ShizukuAccess.status()) }
     var shizukuRuntimeInfo by remember { mutableStateOf("Not tested in this session.") }
     var foregroundGame by remember { mutableStateOf<String?>(null) }
+    var foregroundPackageName by remember { mutableStateOf<String?>(null) }
+    val profilePrefs = remember { context.getSharedPreferences("vanbooster_settings", android.content.Context.MODE_PRIVATE) }
+    var autoApplyProfiles by remember { mutableStateOf(profilePrefs.getBoolean("auto_apply_profiles", false)) }
     var usageAccess by remember { mutableStateOf(GameUsageAccess.hasAccess(context)) }
     var dndAccess by remember { mutableStateOf(DoNotDisturbAccess.hasAccess(context)) }
     var dndEnabled by remember { mutableStateOf(DoNotDisturbAccess.isEnabled(context)) }
@@ -89,10 +92,25 @@ fun VanBoosterApp() {
         while (tab == Tab.HOME || tab == Tab.GAMES || tab == Tab.MONITOR) {
             usageAccess = GameUsageAccess.hasAccess(context)
             val packageName = GameUsageAccess.foregroundPackage(context)
-            foregroundGame = if (packageName != null && repository.selected(packageName)) {
-                repository.games().firstOrNull { it.packageName == packageName }?.label
-            } else null
+            foregroundPackageName = packageName?.takeIf { repository.selected(it) }
+            foregroundGame = foregroundPackageName?.let { selectedPackage ->
+                repository.games().firstOrNull { it.packageName == selectedPackage }?.label
+            }
             delay(3000)
+        }
+    }
+    LaunchedEffect(foregroundPackageName, autoApplyProfiles) {
+        val packageName = foregroundPackageName
+        if (autoApplyProfiles && packageName != null) {
+            val profile = repository.profile(packageName)
+            val mode = when (profile) {
+                "Performance" -> "performance"
+                "Battery saver" -> "battery"
+                else -> "standard"
+            }
+            ShizukuRuntime.applyGameMode(context, packageName, mode) { result ->
+                notice = "Automatic profile: " + result
+            }
         }
     }
     LaunchedEffect(tab) {
@@ -135,6 +153,12 @@ fun VanBoosterApp() {
                 )
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
+                    autoApplyProfiles,
+                    { enabled ->
+                        autoApplyProfiles = enabled
+                        profilePrefs.edit().putBoolean("auto_apply_profiles", enabled).apply()
+                        notice = if (enabled) "Automatic game profiles enabled. Shizuku is required." else "Automatic game profiles disabled."
+                    },
                     { GameUsageAccess.openAccessSettings(context) },
                     { DoNotDisturbAccess.openSettings(context) },
                     { enabled ->
@@ -457,6 +481,17 @@ private fun SettingsScreen(
             }
         }
         item { Detail("Device", device.device, "Android " + device.android) }
+        item {
+            GlassPanel {
+                Text("Automatic game profiles", fontWeight = FontWeight.SemiBold)
+                Text("When enabled, VanBooster applies the saved Android Game Mode after Usage Access detects a selected game. Requires Shizuku and Android 12+; OEM support varies.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Apply on game launch", Modifier.weight(1f))
+                    Switch(checked = autoApplyProfiles, onCheckedChange = onAutoApplyProfiles)
+                }
+            }
+        }
         item {
             GlassPanel {
                 Text("Do Not Disturb", fontWeight = FontWeight.SemiBold)
