@@ -366,6 +366,7 @@ private fun MonitorScreen(
             if (device.internetValidated) "Android confirms internet connectivity" else "Internet access is not validated") }
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
         item { Detail("System battery saver", if (device.powerSaveMode) "Enabled" else "Disabled", "Android system power-saving mode status. VanBooster does not change this setting.") }
+        item { Detail("Display refresh rate", device.displayRefreshRateHz?.let { String.format(Locale.US, "%.0f Hz", it) } ?: "Unavailable", "Current default display refresh rate reported by Android. The value may change with adaptive refresh-rate behavior.") }
         item { Detail("Device", device.device, "Android " + device.android) }
         item {
             GlassPanel {
