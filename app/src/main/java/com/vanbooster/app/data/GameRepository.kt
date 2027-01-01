@@ -28,6 +28,12 @@ class GameRepository(private val context: Context) {
         prefs.edit().putBoolean(packageName, value).apply()
     }
     fun games() = launchableApps().filter { selected(it.packageName) }
+
+    private val profiles = setOf("Balanced", "Performance", "Battery saver")
+    fun profile(packageName: String): String = prefs.getString("profile:$packageName", "Balanced") ?: "Balanced"
+    fun setProfile(packageName: String, value: String) {
+        if (value in profiles) prefs.edit().putString("profile:$packageName", value).apply()
+    }
     fun launch(packageName: String): Boolean {
         val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
         return try {
