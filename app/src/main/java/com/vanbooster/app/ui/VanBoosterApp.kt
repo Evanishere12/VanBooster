@@ -227,6 +227,8 @@ private fun MonitorScreen(device: DeviceSnapshot, enabled: Boolean, onEnabled: (
             String.format(Locale.US, "%.2f GB total", device.storageTotalGb)) }
         item { Detail("Battery", device.batteryPercent.toString() + "%",
             if (device.charging) "Charging" else "Not charging") }
+        item { Detail("Network", device.networkType,
+            if (device.internetValidated) "Android confirms internet connectivity" else "Internet access is not validated") }
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
         item { Detail("Device", device.device, "Android " + device.android) }
         item { Detail("FPS and ping", "Not available yet", "Dedicated measurement integrations are still pending.") }
