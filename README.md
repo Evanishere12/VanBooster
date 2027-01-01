@@ -9,6 +9,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Five-second monitoring refresh with a pause toggle.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
 - Android system Battery Saver status shown in the monitor; this is read-only and VanBooster does not toggle the device setting.
+- Current default display refresh rate reported by Android, with adaptive refresh-rate behavior noted; this is read-only.
 - Searchable, user-managed game library populated from launcher activities exposed by Android.
 - Optional foreground-game detection using Android Usage Access; the user must explicitly enable this special access in system settings. Detection is best-effort and only labels apps the user selected.
 - Local persistence of selected app package names.
