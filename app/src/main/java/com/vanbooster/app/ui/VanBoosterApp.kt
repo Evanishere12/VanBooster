@@ -810,9 +810,7 @@ private fun SettingsScreen(
                 ) { Text("Reset DPI to device default") }
                 OutlinedButton(
                     onClick = {
-                        ShizukuRuntime.performDeviceAction(context, "refresh_reset", "") { onDisplayActionResult("Refresh mode: " + it) }
-                        ShizukuRuntime.performDeviceAction(context, "resolution_reset", "") { onDisplayActionResult("Resolution: " + it) }
-                        ShizukuRuntime.performDeviceAction(context, "density_reset", "") { onDisplayActionResult("DPI: " + it) }
+                        ShizukuRuntime.performDeviceAction(context, "display_reset_all", "") { onDisplayActionResult(it) }
                     },
                     enabled = shellReady,
                     modifier = Modifier.fillMaxWidth()
