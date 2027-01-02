@@ -212,7 +212,7 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
             runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--latency", layer))
                 .lineSequence().mapNotNull { line ->
                     val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
-                    values.getOrNull(1)?.takeIf { it > 0L }
+                    values.getOrNull(2)?.takeIf { it > 0L }
                 }.toList()
         }.distinct().sorted().takeLast(120)
         if (timestamps.size >= 3) {
