@@ -19,6 +19,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.Manifest
+import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vanbooster.app.data.DeviceMonitor
@@ -761,10 +766,48 @@ private fun SettingsScreen(
     onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     val context = LocalContext.current
+    val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        android.widget.Toast.makeText(
+            context,
+            if (granted) "Notification permission granted." else "Notifications are disabled. Recording foreground service can still run, but its notification may be hidden.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
     fun onDisplayActionResult(result: String) {
         android.widget.Toast.makeText(context, result, android.widget.Toast.LENGTH_LONG).show()
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            GlassPanel {
+                Text("Permission center", style = MaterialTheme.typography.titleLarge)
+                Text("Grant only the access needed for features you use. Android will show its own confirmation or settings screen; VanBooster cannot silently grant privileged access.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                PermissionRow("Usage Access", if (usageAccess) "Granted" else "Required for game detection", usageAccess,
+                    "Allows VanBooster to identify which selected game is in the foreground.",
+                    onRequestUsageAccess)
+                PermissionRow("Do Not Disturb access", if (dndAccess) "Granted" else "Optional", dndAccess,
+                    "Allows the DND switch to change your notification interruption mode.",
+                    onRequestDndAccess)
+                PermissionRow("Notifications", if (notificationPermissionGranted) "Granted / not required" else "Not granted", notificationPermissionGranted,
+                    "Used for visible alerts. Android 13 and newer ask for this separately; foreground recording still uses its required service notification.",
+                    {
+                        if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    enabled = Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted)
+                PermissionRow("Shizuku", shizukuStatus, shizukuStatus.contains("permission granted", true) || shizukuStatus.contains("authorized", true),
+                    "Optional bridge for supported advanced controls. Start Shizuku first, then grant VanBooster access.",
+                    onRequestShizuku)
+                PermissionRow("Screen capture", "Requested when recording starts", true,
+                    "Android requires a fresh screen-capture approval for each recording session. It cannot be pre-granted from Settings.")
+            }
+        }
         item {
             GlassPanel {
                 Text("Platform capabilities", style = MaterialTheme.typography.titleLarge)
@@ -927,6 +970,27 @@ private fun SettingsScreen(
             GlassPanel {
                 Text("About VanBooster", fontWeight = FontWeight.SemiBold)
                 Text("Version 0.3.5 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String, status: String, granted: Boolean, explanation: String,
+    onRequest: (() -> Unit)? = null, enabled: Boolean = true
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Text(status, color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium)
+        }
+        Text(explanation, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall)
+        if (onRequest != null) {
+            OutlinedButton(onClick = onRequest, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(if (granted) "Open settings" else "Request / open access")
             }
         }
     }
