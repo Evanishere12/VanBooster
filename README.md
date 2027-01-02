@@ -2,7 +2,7 @@
 
 Native Android gaming companion built with Kotlin and Jetpack Compose.
 
-## Implemented in this development build (v0.3.2)
+## Implemented in this development build (v0.3.5)
 
 - Refined liquid-glass-inspired dark dashboard and bottom navigation, with translucent layered panels, cyan/violet edge highlights, and gradient lighting. Effects are Compose-drawn for lightweight rendering; they do not use expensive real-time backdrop blur or optical refraction.
 - Live RAM usage, best-effort total CPU activity from `/proc/stat` when readable, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
@@ -11,7 +11,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Short, cancellable on-device CPU benchmark using a SHA-256 workload. The displayed operations-per-second value is a local comparative estimate, not a standardized benchmark or game-FPS prediction.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
 - Android system Battery Saver status shown in the monitor; this is read-only and VanBooster does not toggle the device setting.
-- Current default display refresh rate reported by Android, with adaptive refresh-rate behavior noted; this is read-only.
+- Current default display refresh rate plus supported display modes and refresh-rate options reported by Android. This is read-only; VanBooster does not claim to force display modes.
 - Searchable, user-managed game library populated from launcher activities exposed by Android.
 - Optional foreground-game detection using Android Usage Access; the user must explicitly enable this special access in system settings. Detection is best-effort and only labels apps the user selected.
 - Local persistence of selected app package names.
@@ -26,7 +26,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 ## Greyed-out / not yet available features
 
-The Settings screen lists unavailable advanced features and disables them until a real implementation and its requirements are present. Screen recording is available from the Monitor tab and requires Android capture consent. These currently include FPS/frame-time telemetry, GPU metrics, refresh-rate forcing, resolution/DPI controls, process management, and per-game CPU/GPU tuning. CPU-only benchmarking is now implemented; GPU benchmarking is not. The existing read-only refresh-rate and thermal status readings remain available where Android exposes them.
+The Settings screen lists unavailable advanced features and disables them until a real implementation and its requirements are present. Screen recording is available from the Monitor tab and requires Android capture consent. These currently include FPS/frame-time telemetry, GPU metrics, refresh-rate forcing, resolution/DPI controls, process management, and per-game CPU/GPU tuning. CPU-only benchmarking is now implemented; GPU benchmarking is not. The Monitor screen now lists the display modes and refresh rates exposed by Android, alongside the current refresh rate. This is detection only; display-mode switching is still unavailable. Thermal status readings remain available where Android exposes them.
 
 ## In progress / not yet available
 
