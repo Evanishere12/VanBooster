@@ -220,6 +220,30 @@ private fun HomeScreen(
                 OutlinedButton(onClick = onMonitor, modifier = Modifier.fillMaxWidth()) { Text("View device status") }
             }
         }
+        if (device.batteryPercent <= 20 && !device.charging) {
+            item {
+                GlassPanel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.BatteryAlert, null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Battery is low", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Battery is at ${device.batteryPercent}%. Consider ending the session or connecting a charger.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (device.thermal in listOf("Severe", "Critical", "Emergency", "Shutdown")) {
+            item {
+                GlassPanel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Device thermal warning", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Android reports ${device.thermal.lowercase()} thermal status. Stop intensive activity and allow the device to cool.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         item {
             Text("DEVICE OVERVIEW", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
