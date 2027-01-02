@@ -729,6 +729,20 @@ private fun SettingsScreen(
                         ) { Text("Use ${width}×${height} at ${rate} Hz") }
                     }
                 }
+                val highestMode = device.displayModes.mapNotNull { label ->
+                    Regex("([0-9]{3,5})×([0-9]{3,5}) @ ([0-9]{2,3}(?:\\.[0-9]+)?) Hz").matchEntire(label)?.let {
+                        Triple(it.groupValues[1], it.groupValues[2], it.groupValues[3].toFloatOrNull() ?: 0f)
+                    }
+                }.maxByOrNull { it.third }
+                OutlinedButton(
+                    onClick = {
+                        highestMode?.let { mode ->
+                            ShizukuRuntime.performDeviceAction(context, "refresh_set", mode.first + "x" + mode.second + "@" + mode.third) { onDisplayActionResult(it) }
+                        }
+                    },
+                    enabled = shellReady && highestMode != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Automatically select highest supported refresh rate") }
                 OutlinedButton(
                     onClick = { ShizukuRuntime.performDeviceAction(context, "refresh_reset", "") { onDisplayActionResult(it) } },
                     enabled = shellReady, modifier = Modifier.fillMaxWidth()
@@ -762,6 +776,15 @@ private fun SettingsScreen(
                     onClick = { ShizukuRuntime.performDeviceAction(context, "density_reset", "") { onDisplayActionResult(it) } },
                     enabled = shellReady, modifier = Modifier.fillMaxWidth()
                 ) { Text("Reset DPI to device default") }
+                OutlinedButton(
+                    onClick = {
+                        ShizukuRuntime.performDeviceAction(context, "refresh_reset", "") { onDisplayActionResult("Refresh mode: " + it) }
+                        ShizukuRuntime.performDeviceAction(context, "resolution_reset", "") { onDisplayActionResult("Resolution: " + it) }
+                        ShizukuRuntime.performDeviceAction(context, "density_reset", "") { onDisplayActionResult("DPI: " + it) }
+                    },
+                    enabled = shellReady,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Restore all display defaults") }
                 Text("Changing resolution or DPI can alter layout and readability. Use reset controls if the result is uncomfortable. OEM restrictions may reject these commands.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
