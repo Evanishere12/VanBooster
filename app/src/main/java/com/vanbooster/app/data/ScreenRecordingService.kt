@@ -86,15 +86,15 @@ class ScreenRecordingService : Service() {
         mediaRecorder.setVideoEncodingBitRate(4_000_000)
         mediaRecorder.setOutputFile(outputFile!!.absolutePath)
         mediaRecorder.prepare()
+        projection!!.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopRecording() }
+        }, null)
         virtualDisplay = projection!!.createVirtualDisplay(
             "VanBoosterScreenCapture", width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null
         )
         mediaRecorder.start()
         started = true
-        projection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() { stopRecording() }
-        }, null)
     }
 
     private fun stopRecording() {
