@@ -78,6 +78,14 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
                 listOf("wm", "density", dpi.toString())
             }
             "density_reset" -> listOf("wm", "density", "reset")
+            "display_reset_all" -> {
+                val results = listOf(
+                    runShellCommand(listOf("cmd", "display", "clear-user-preferred-display-mode", "0")),
+                    runShellCommand(listOf("wm", "size", "reset")),
+                    runShellCommand(listOf("wm", "density", "reset"))
+                )
+                return results.joinToString("\n")
+            }
             "refresh_set" -> {
                 val match = Regex("([0-9]{3,5})x([0-9]{3,5})@([0-9]{2,3}(?:\\.[0-9]+)?)").matchEntire(value)
                     ?: return "Invalid display mode format."
