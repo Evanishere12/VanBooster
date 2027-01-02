@@ -97,6 +97,58 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         return runShellCommand(command)
     }
 
+    override fun probeTelemetry(packageName: String): String {
+        val validPackage = packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))
+        val results = mutableListOf<String>()
+
+        var frameSupported = false
+        var frameReason = "SurfaceFlinger frame-latency data is not readable for the active game layer."
+        if (validPackage) {
+            val layerResult = runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--list"))
+            val layers = layerResult.lineSequence().filter { it.contains(packageName, ignoreCase = true) }.toList()
+            for (layer in layers.take(8)) {
+                val latency = runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--latency", layer))
+                val numericRows = latency.lineSequence().map { line ->
+                    line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+                }.count { it.size >= 3 && it.any { value -> value > 0L } }
+                if (numericRows >= 2) {
+                    frameSupported = true
+                    frameReason = "SurfaceFlinger returned frame timestamps for an active game layer; sampling still needs device validation."
+                    break
+                }
+            }
+        }
+        results += "frame_time|$frameSupported|$frameReason"
+        results += "fps|$frameSupported|" + if (frameSupported) "Frame timestamps are available for sampling." else "No readable active-game frame timestamps were found."
+
+        val gpuUtilPaths = listOf(
+            "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+            "/sys/class/misc/mali0/device/utilization",
+            "/sys/devices/platform/11800000.mali/utilization"
+        )
+        val gpuUtil = gpuUtilPaths.firstOrNull { path ->
+            try {
+                val value = java.io.File(path).readText().trim()
+                value.isNotEmpty() && value.any { it.isDigit() }
+            } catch (_: Exception) { false }
+        }
+        results += "gpu_utilization|${gpuUtil != null}|" + (gpuUtil?.let { "Readable vendor GPU utilization source: $it" } ?: "No readable supported GPU utilization node was found.")
+
+        val thermalZones = java.io.File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
+        val gpuZone = thermalZones.firstOrNull { zone ->
+            try { java.io.File(zone, "type").readText().trim().contains("gpu", ignoreCase = true) && java.io.File(zone, "temp").canRead() }
+            catch (_: Exception) { false }
+        }
+        results += "gpu_temperature|${gpuZone != null}|" + (gpuZone?.let { "Readable GPU thermal zone: ${it.name}" } ?: "No readable thermal zone explicitly identified as GPU was found.")
+
+        val cpuInfo = runShellCommand(listOf("dumpsys", "cpuinfo"))
+        val cpuSupported = validPackage && cpuInfo.contains(packageName, ignoreCase = true) &&
+            Regex("[0-9]+(?:\\.[0-9]+)?%").containsMatchIn(cpuInfo)
+        results += "per_game_cpu|$cpuSupported|" + if (cpuSupported) "Android cpuinfo currently reports the selected package; availability may change when it is not running." else "Android did not expose a CPU usage row for the selected game. Open the game and probe again."
+
+        results += "per_game_gpu|false|Android exposes no generic per-process GPU utilization API; global GPU nodes cannot identify one game reliably."
+        return results.joinToString("\\n")
+    }
     private fun runShellCommand(command: List<String>): String {
         return try {
             val process = ProcessBuilder(command).redirectErrorStream(true).start()
