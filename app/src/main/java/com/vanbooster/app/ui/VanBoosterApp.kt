@@ -128,7 +128,7 @@ fun VanBoosterApp() {
             delay(2000)
         }
     }
-    LaunchedEffect(tab, shizukuStatus) {
+    LaunchedEffect(tab, shizukuStatus, foregroundPackageName) {
         if (tab == Tab.SETTINGS || tab == Tab.MONITOR) {
             val packageName = repository.games().firstOrNull()?.packageName.orEmpty()
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
@@ -170,7 +170,7 @@ fun VanBoosterApp() {
                 Tab.GAMES -> GamesScreen(apps, repository, context, gameModeAvailable) { notice = it }
                 Tab.MONITOR -> MonitorScreen(
                     device, autoRefresh, usageAccess, telemetryStatus,
-                    repository.games().firstOrNull()?.packageName.orEmpty(),
+                    foregroundPackageName ?: repository.games().firstOrNull()?.packageName.orEmpty(),
                     { autoRefresh = it },
                     { GameUsageAccess.openAccessSettings(context) }
                 )
@@ -680,7 +680,7 @@ private fun MonitorScreen(
             val items = listOf(
                 Triple("fps", "Live in-game FPS", "Requires readable active-game SurfaceFlinger frame timestamps."),
                 Triple("frame_time", "Frame-time monitoring", "Requires readable active-game SurfaceFlinger frame timestamps."),
-                Triple("gpu_utilization", "GPU utilization", "Requires a readable vendor GPU utilization node."),
+                Triple("gpu_utilization", "System GPU utilization", "System-wide GPU utilization only; this is not attributed to the selected game."),
                 Triple("gpu_temperature", "GPU temperature", "Requires a thermal zone explicitly identified as GPU."),
                 Triple("per_game_cpu", "Per-game CPU usage", "Requires Android cpuinfo to expose the selected game process."),
                 Triple("per_game_gpu", "Per-game GPU usage", "Requires a vendor interface that attributes GPU load to one process.")
@@ -707,7 +707,7 @@ private fun MonitorScreen(
                 val value = if (sample != null && sample != "unavailable") sample + unit else if (available) "Waiting for readable sample" else "Unsupported / not exposed"
                 FeatureDetail(name, value, result?.second ?: fallback, available && sample != null && sample != "unavailable")
             }
-            Text("Samples refresh about every 3 seconds while Monitor is open. Readings depend on OEM access and may be unavailable while the selected game is not running. Per-game GPU usage has no generic Android source.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Samples refresh about every 3 seconds while Monitor is open. FPS and frame interval are derived from presented SurfaceFlinger timestamps, not a game-engine counter. GPU utilization is system-wide, not per-game. Readings are disabled when the source is not exposed or readable. Per-game GPU usage has no generic Android source.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
