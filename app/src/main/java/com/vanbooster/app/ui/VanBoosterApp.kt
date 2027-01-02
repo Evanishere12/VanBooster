@@ -100,9 +100,13 @@ fun VanBoosterApp() {
             delay(3000)
         }
     }
-    LaunchedEffect(foregroundPackageName, autoApplyProfiles) {
+    val gameModeAvailable = android.os.Build.VERSION.SDK_INT >= 31 &&
+        Shizuku.pingBinder() &&
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+
+    LaunchedEffect(foregroundPackageName, autoApplyProfiles, gameModeAvailable) {
         val packageName = foregroundPackageName
-        if (autoApplyProfiles && packageName != null) {
+        if (autoApplyProfiles && gameModeAvailable && packageName != null) {
             val profile = repository.profile(packageName)
             val mode = when (profile) {
                 "Performance" -> "performance"
@@ -146,7 +150,7 @@ fun VanBoosterApp() {
                     { tab = Tab.MONITOR }, notice, foregroundGame, sessionHistory, { repository.clearSessionHistory(); sessionHistory = emptyList() }) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
-                Tab.GAMES -> GamesScreen(apps, repository, context) { notice = it }
+                Tab.GAMES -> GamesScreen(apps, repository, context, gameModeAvailable) { notice = it }
                 Tab.MONITOR -> MonitorScreen(
                     device, autoRefresh, usageAccess,
                     { autoRefresh = it },
@@ -154,7 +158,7 @@ fun VanBoosterApp() {
                 )
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
-                    autoApplyProfiles,
+                    gameModeAvailable, autoApplyProfiles,
                     { enabled ->
                         autoApplyProfiles = enabled
                         profilePrefs.edit().putBoolean("auto_apply_profiles", enabled).apply()
@@ -307,7 +311,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, context: android.content.Context, onNotice: (String) -> Unit) {
+private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, context: android.content.Context, gameModeAvailable: Boolean, onNotice: (String) -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     val selected = apps.count { repository.selected(it.packageName) }
@@ -376,7 +380,7 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, c
                             Text("Game profile", Modifier.weight(1f),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Box {
-                                OutlinedButton(onClick = { expanded = true }) { Text(profile) }
+                                OutlinedButton(onClick = { expanded = true }, enabled = gameModeAvailable) { Text(profile) }
                                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                     listOf("Balanced", "Performance", "Battery saver").forEach { option ->
                                         DropdownMenuItem(text = { Text(option) }, onClick = {
@@ -394,6 +398,14 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, c
                                     }
                                 }
                             }
+                        }
+                        if (!gameModeAvailable) {
+                            Text(
+                                if (android.os.Build.VERSION.SDK_INT < 31) "Android Game Mode requires Android 12 or newer."
+                                else "Connect Shizuku and grant VanBooster permission to enable Android Game Mode.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -462,15 +474,15 @@ private fun MonitorScreen(
                 OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }
             }
         }
-        item { Detail("FPS and frame time", "Unavailable", "Android does not expose reliable per-game FPS/frame-time telemetry to ordinary apps. No synthetic readings are shown.") }
-        item { Detail("GPU metrics", "Unavailable", "GPU temperature and utilization are vendor-specific and not consistently exposed by public Android APIs.") }
+        item { FeatureDetail("FPS and frame time", "Unavailable", "Android does not expose reliable per-game FPS/frame-time telemetry to ordinary apps. No synthetic readings are shown.", false) }
+        item { FeatureDetail("GPU metrics", "Unavailable", "GPU temperature and utilization are vendor-specific and not consistently exposed by public Android APIs.", false) }
     }
 }
 
 @Composable
 private fun SettingsScreen(
     device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean, dndAccess: Boolean, dndEnabled: Boolean,
-    autoApplyProfiles: Boolean, onAutoApplyProfiles: (Boolean) -> Unit,
+    gameModeAvailable: Boolean, autoApplyProfiles: Boolean, onAutoApplyProfiles: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -489,8 +501,18 @@ private fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Apply on game launch", Modifier.weight(1f))
-                    Switch(checked = autoApplyProfiles, onCheckedChange = onAutoApplyProfiles)
+                    Switch(checked = autoApplyProfiles, onCheckedChange = onAutoApplyProfiles, enabled = gameModeAvailable && usageAccess)
                 }
+                Text(
+                    when {
+                        android.os.Build.VERSION.SDK_INT < 31 -> "Unavailable: Android 12 or newer is required."
+                        !usageAccess -> "Unavailable: enable Usage Access first."
+                        !gameModeAvailable -> "Unavailable: start Shizuku and grant VanBooster permission."
+                        else -> "Ready: selected games can receive their saved Android Game Mode."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         item {
@@ -523,13 +545,36 @@ private fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        item {
+            Text("ADVANCED FEATURES", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item { FeatureDetail("Android Game Mode", if (gameModeAvailable) "Available" else "Unavailable", if (android.os.Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer." else if (!gameModeAvailable) "Requires a running Shizuku service and granted VanBooster permission. OEM support can still vary." else "Shizuku permission is ready. Individual game support is checked by Android.", gameModeAvailable) }
+        item { FeatureDetail("Screen recording", "Unavailable", "MediaProjection capture and its foreground service are not implemented yet.", false) }
+        item { FeatureDetail("Refresh-rate control", "Unavailable", "Android reports the current refresh rate, but generic third-party apps cannot reliably force every device display mode.", false) }
+        item { FeatureDetail("Resolution and DPI controls", "Unavailable", "Requires device-compatible privileged display commands and a recovery-safe implementation. Not enabled yet.", false) }
+        item { FeatureDetail("Benchmarking", "Unavailable", "A repeatable on-device benchmark workload and validated scoring are not implemented yet.", false) }
+        item { FeatureDetail("Process management", "Unavailable", "Android restricts third-party process control. VanBooster will not offer a misleading RAM-cleaner action.", false) }
+        item { FeatureDetail("Per-game CPU/GPU tuning", "Unavailable", "No safe, supported vendor interface is detected by the current build.", false) }
         item { Detail("Current status", "Standard monitoring", notice) }
         item {
             GlassPanel {
                 Text("About VanBooster", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.2.0 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.3.1 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun FeatureDetail(title: String, value: String, detail: String, available: Boolean) {
+    val contentAlpha = if (available) 1f else 0.48f
+    GlassPanel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha))
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                style = MaterialTheme.typography.labelLarge)
+        }
+        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha))
     }
 }
 

@@ -2,7 +2,7 @@
 
 Native Android gaming companion built with Kotlin and Jetpack Compose.
 
-## Implemented in this development build
+## Implemented in this development build (v0.3.1)
 
 - Refined liquid-glass-inspired dark dashboard and bottom navigation, with translucent layered panels, cyan/violet edge highlights, and gradient lighting. Effects are Compose-drawn for lightweight rendering; they do not use expensive real-time backdrop blur or optical refraction.
 - Live RAM usage, best-effort total CPU activity from `/proc/stat` when readable, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
@@ -16,9 +16,14 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
 - Local gaming-session history (up to 30 records), including session label, duration, and end time; history can be cleared from the dashboard and the list updates immediately.
-- Per-game Android Game Mode requests (standard, performance, battery) through the Shizuku UserService on Android 12+; each request is user-triggered and reports the command result. OEM support and shell permission vary by device.
+- Per-game Android Game Mode requests (standard, performance, battery) through the Shizuku UserService on Android 12+; profile controls are disabled until Android 12+, a running Shizuku service, and granted permission are detected. OEM support and shell permission still vary by device.
+- Capability-aware UI: unsupported or not-yet-implemented advanced features are visibly greyed out with a specific requirement or limitation, rather than appearing actionable.
 - Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.
 - Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
+
+## Greyed-out / not yet available features
+
+The Settings screen lists unavailable advanced features and disables them until a real implementation and its requirements are present. These currently include FPS/frame-time telemetry, GPU metrics, screen recording, refresh-rate forcing, resolution/DPI controls, benchmarking, process management, and per-game CPU/GPU tuning. The existing read-only refresh-rate and thermal status readings remain available where Android exposes them.
 
 ## In progress / not yet available
 
@@ -29,7 +34,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
 - Signed release APK and AAB distribution.
 
-Features are not represented as operational until implemented and tested. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries; ADB-backed and root-backed sessions have different privileges.
+Features are not represented as operational until implemented and tested. A greyed-out item is intentionally non-interactive; it is not a promise that the feature can be enabled on every Android device. Android restricts process control, global settings, package visibility, thermal sensor access, and per-app monitoring. OEM behavior varies. Shizuku does not bypass Android security boundaries; ADB-backed and root-backed sessions have different privileges.
 
 ## Build
 
