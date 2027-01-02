@@ -128,7 +128,7 @@ fun VanBoosterApp() {
         }
     }
     LaunchedEffect(tab, shizukuStatus) {
-        if (tab == Tab.SETTINGS) {
+        if (tab == Tab.SETTINGS || tab == Tab.MONITOR) {
             val packageName = repository.games().firstOrNull()?.packageName.orEmpty()
             if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 telemetryStatus = listOf("fps", "frame_time", "gpu_utilization", "gpu_temperature", "per_game_cpu", "per_game_gpu").associateWith { false to "Start Shizuku and grant VanBooster permission to probe this source." }
