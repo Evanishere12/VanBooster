@@ -170,6 +170,30 @@ object ShizukuRuntime {
         try { Shizuku.bindUserService(args, connection) }
         catch (error: Exception) { activeArgs = null; activeConnection = null; onResult("Unable to bind telemetry probe: " + (error.message ?: error.javaClass.simpleName)) }
     }
+    fun sampleTelemetry(context: Context, packageName: String, onResult: (String) -> Unit) {
+        if (!Shizuku.pingBinder()) { onResult("error|Shizuku service is not running."); return }
+        if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onResult("error|Grant VanBooster Shizuku permission to sample telemetry."); return
+        }
+        disconnect()
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, VanBoosterUserService::class.java.name)
+        ).daemon(false).tag("vanbooster-telemetry-sample").version(5)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (service == null) { onResult("error|Telemetry service returned no binder."); return }
+                try { onResult(IVanBoosterUserService.Stub.asInterface(service).sampleTelemetry(packageName)) }
+                catch (error: Exception) { onResult("error|" + (error.message ?: error.javaClass.simpleName)) }
+                finally { disconnect() }
+            }
+            override fun onServiceDisconnected(name: ComponentName?) { onResult("error|Telemetry service disconnected.") }
+        }
+        activeArgs = args
+        activeConnection = connection
+        try { Shizuku.bindUserService(args, connection) }
+        catch (error: Exception) { activeArgs = null; activeConnection = null; onResult("error|" + (error.message ?: error.javaClass.simpleName)) }
+    }
+
     fun disconnect() {
         val args = activeArgs
         val connection = activeConnection
