@@ -45,6 +45,7 @@ fun VanBoosterApp() {
     var autoRefresh by remember { mutableStateOf(true) }
     val sessionPrefs = remember { context.getSharedPreferences("vanbooster_session", android.content.Context.MODE_PRIVATE) }
     var seconds by remember { mutableLongStateOf(sessionPrefs.getLong("elapsed_seconds", 0L)) }
+    var sessionHistory by remember { mutableStateOf(repository.recentSessions()) }
     var timerRunning by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Standard Android monitoring is active.") }
     var apps by remember { mutableStateOf(emptyList<LaunchableApp>()) }
@@ -141,8 +142,8 @@ fun VanBoosterApp() {
             Spacer(Modifier.height(16.dp))
             when (tab) {
                 Tab.HOME -> HomeScreen(device, repository, seconds, timerRunning,
-                    { timerRunning = !timerRunning }, { timerRunning = false; repository.recordSession(foregroundGame ?: "Gaming session", seconds); seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
-                    { tab = Tab.MONITOR }, notice, foregroundGame) { name, ok ->
+                    { timerRunning = !timerRunning }, { timerRunning = false; repository.recordSession(foregroundGame ?: "Gaming session", seconds); sessionHistory = repository.recentSessions(); seconds = 0L; sessionPrefs.edit().putLong("elapsed_seconds", 0L).apply() }, { tab = Tab.GAMES },
+                    { tab = Tab.MONITOR }, notice, foregroundGame, sessionHistory, { repository.clearSessionHistory(); sessionHistory = emptyList() }) { name, ok ->
                     notice = if (ok) "Launching " + name else "Unable to launch " + name
                 }
                 Tab.GAMES -> GamesScreen(apps, repository, context) { notice = it }
@@ -196,7 +197,7 @@ fun VanBoosterApp() {
 private fun HomeScreen(
     device: DeviceSnapshot, repository: GameRepository, seconds: Long, running: Boolean,
     onTimer: () -> Unit, onResetTimer: () -> Unit, onGames: () -> Unit, onMonitor: () -> Unit,
-    notice: String, foregroundGame: String?, onLaunch: (String, Boolean) -> Unit
+    notice: String, foregroundGame: String?, history: List<com.vanbooster.app.data.GameSessionRecord>, onClearHistory: () -> Unit, onLaunch: (String, Boolean) -> Unit
 ) {
     val gameList = remember { mutableStateOf(repository.games()) }
     LaunchedEffect(Unit) { gameList.value = repository.games() }
@@ -210,8 +211,8 @@ private fun HomeScreen(
                     Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
                     Text("No unsupported system changes are performed.")
-                Text("Detected game: " + (foregroundGame ?: "No selected game detected"), color = MaterialTheme.colorScheme.primary)
                 }
+                Text("Detected game: " + (foregroundGame ?: "No selected game detected"), color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(onClick = onMonitor, modifier = Modifier.fillMaxWidth()) { Text("View device status") }
             }
         }
@@ -248,7 +249,6 @@ private fun HomeScreen(
             }
         }
         item {
-            val history = repository.recentSessions()
             GlassPanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent sessions", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -275,7 +275,7 @@ private fun HomeScreen(
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    TextButton(onClick = { repository.clearSessionHistory() }) {
+                    TextButton(onClick = onClearHistory) {
                         Text("Clear history")
                     }
                 }

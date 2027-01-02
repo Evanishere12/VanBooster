@@ -15,7 +15,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Local persistence of selected app package names.
 - Launch selected apps from the library and dashboard.
 - Gaming session timer with start, pause, reset, and persisted elapsed time.
-- Local gaming-session history (up to 30 records), including session label, duration, and end time; history can be cleared from the dashboard.
+- Local gaming-session history (up to 30 records), including session label, duration, and end time; history can be cleared from the dashboard and the list updates immediately.
 - Per-game Android Game Mode requests (standard, performance, battery) through the Shizuku UserService on Android 12+; each request is user-triggered and reports the command result. OEM support and shell permission vary by device.
 - Shizuku service detection, ADB-shell/root backend identification, an explicit permission-request flow with a live permission-result listener, and a read-only UserService diagnostic that reports its runtime UID/PID.
 - Optional Do Not Disturb control after the user explicitly grants Android notification-policy access.
@@ -24,7 +24,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 - Broad privileged system tuning beyond Android Game Mode. The Shizuku UserService only exposes validated Game Mode values and diagnostic information; it does not execute arbitrary user-provided commands.
 - FPS and numeric CPU/GPU temperature/clock telemetry. The CPU activity figure is system-wide and is not a per-game metric.
-- Approximate TCP connection latency measurement to Cloudflare 1.1.1.1:443 while the monitor is active. This is not ICMP ping or game-server latency; results depend on network routing and radio conditions.
+- Approximate TCP connection latency measurement to Cloudflare 1.1.1.1:443 while the Monitor screen is active. This is not ICMP ping or game-server latency; results depend on network routing and radio conditions.
 - ICMP ping history and throughput testing are not included.
 - Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
 - Signed release APK and AAB distribution.
@@ -47,7 +47,7 @@ GitHub Actions builds a debug APK on pushes, pull requests, and manual dispatch.
 
 ## Privacy
 
-The current app does not request internet access, notification-listener access, or accessibility access. Usage Access and notification-policy access are opt-in special permissions opened through Android settings. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
+The app requests internet access only for the optional TCP connection-latency estimate; it does not request notification-listener access or accessibility access. Usage Access and notification-policy access are opt-in special permissions opened through Android settings. App selections are stored in local app preferences. Shizuku permission is requested only after the user presses the explicit request button.
 
 ## Dependencies and attribution
 

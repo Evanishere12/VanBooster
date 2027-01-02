@@ -23,15 +23,17 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         return try {
             val process = ProcessBuilder("cmd", "game", "mode", mode, packageName)
                 .redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
             val finished = process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
                 "Android Game Mode command timed out."
-            } else if (process.exitValue() == 0) {
+            } else {
+                val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+                if (process.exitValue() == 0) {
                 "Android Game Mode set to $mode for $packageName." + if (output.isBlank()) "" else " $output"
             } else {
-                "Android rejected Game Mode ($mode): " + if (output.isBlank()) "exit ${process.exitValue()}" else output
+                    "Android rejected Game Mode ($mode): " + if (output.isBlank()) "exit ${process.exitValue()}" else output
+                }
             }
         } catch (e: Exception) {
             "Unable to apply Android Game Mode: " + (e.message ?: e.javaClass.simpleName)
