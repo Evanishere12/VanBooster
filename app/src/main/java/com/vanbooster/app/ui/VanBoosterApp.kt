@@ -100,9 +100,8 @@ fun VanBoosterApp() {
             delay(3000)
         }
     }
-    val gameModeAvailable = android.os.Build.VERSION.SDK_INT >= 31 &&
-        Shizuku.pingBinder() &&
-        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    val gameModeAvailable = com.vanbooster.app.data.DeviceCapabilities.gameMode(context).state ==
+        com.vanbooster.app.data.CapabilityState.AVAILABLE
 
     LaunchedEffect(foregroundPackageName, autoApplyProfiles, gameModeAvailable) {
         val packageName = foregroundPackageName
