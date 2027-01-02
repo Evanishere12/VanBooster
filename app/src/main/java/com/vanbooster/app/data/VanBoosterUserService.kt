@@ -144,15 +144,20 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
 
         val thermalZones = java.io.File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
         val gpuZone = thermalZones.firstOrNull { zone ->
-            try { java.io.File(zone, "type").readText().trim().contains("gpu", ignoreCase = true) && java.io.File(zone, "temp").canRead() }
-            catch (_: Exception) { false }
+            try {
+                val type = java.io.File(zone, "type").readText().trim()
+                val temp = java.io.File(zone, "temp").readText().trim().toIntOrNull()
+                type.contains("gpu", ignoreCase = true) && temp != null && temp > 0
+            } catch (_: Exception) { false }
         }
         results += "gpu_temperature|${gpuZone != null}|" + (gpuZone?.let { "Readable GPU thermal zone: ${it.name}" } ?: "No readable thermal zone explicitly identified as GPU was found.")
 
         val cpuInfo = runShellCommand(listOf("dumpsys", "cpuinfo"))
-        val cpuSupported = validPackage && cpuInfo.contains(packageName, ignoreCase = true) &&
-            Regex("[0-9]+(?:\\.[0-9]+)?%").containsMatchIn(cpuInfo)
-        results += "per_game_cpu|$cpuSupported|" + if (cpuSupported) "Android cpuinfo currently reports the selected package; availability may change when it is not running." else "Android did not expose a CPU usage row for the selected game. Open the game and probe again."
+        val cpuRow = if (validPackage) cpuInfo.lineSequence().firstOrNull {
+            it.contains(packageName, ignoreCase = true) && Regex("[0-9]+(?:\\.[0-9]+)?%").containsMatchIn(it)
+        } else null
+        val cpuSupported = cpuRow != null
+        results += "per_game_cpu|$cpuSupported|" + if (cpuSupported) "Android cpuinfo currently reports: ${cpuRow!!.trim()}" else "Android did not expose a CPU usage row for the selected game. Open the game and probe again."
 
         results += "per_game_gpu|false|Android exposes no generic per-process GPU utilization API; global GPU nodes cannot identify one game reliably."
         val sizeInfo = runShellCommand(listOf("wm", "size"))
