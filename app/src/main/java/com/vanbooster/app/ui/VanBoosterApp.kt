@@ -448,6 +448,29 @@ private fun MonitorScreen(
 ) {
     var latencyMs by remember { mutableStateOf<Long?>(null) }
     var latencyStatus by remember { mutableStateOf("Measuring…") }
+    val context = LocalContext.current
+    var recording by remember { mutableStateOf(false) }
+    var recordingMessage by remember { mutableStateOf("Screen recording requires your approval each time.") }
+    val projectionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            val serviceIntent = android.content.Intent(context, com.vanbooster.app.data.ScreenRecordingService::class.java).apply {
+                action = com.vanbooster.app.data.ScreenRecordingService.ACTION_START
+                putExtra(com.vanbooster.app.data.ScreenRecordingService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(com.vanbooster.app.data.ScreenRecordingService.EXTRA_RESULT_DATA, result.data)
+            }
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
+                recording = true
+                recordingMessage = "Recording started. Use Stop recording to finish and save the MP4."
+            } catch (error: Exception) {
+                recordingMessage = "Could not start recording: ${error.message ?: "service error"}"
+            }
+        } else {
+            recordingMessage = "Screen recording permission was not granted."
+        }
+    }
     LaunchedEffect(enabled) {
         while (enabled) {
             val result = withContext(Dispatchers.IO) {
@@ -496,6 +519,27 @@ private fun MonitorScreen(
                 Text(if (usageAccess) "Usage access is enabled. VanBooster can identify the current foreground app and match it against your selected games." else "Usage access is off. Enable it to let VanBooster detect when one of your selected games is open.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }
+            }
+        }
+        item {
+            GlassPanel {
+                Text("Screen recording", style = MaterialTheme.typography.titleLarge)
+                Text("Records the device display without microphone audio. Android shows its own capture-consent prompt. Recordings are saved in the app-specific Movies folder.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(recordingMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (recording) {
+                    Button(onClick = {
+                        context.startService(android.content.Intent(context, com.vanbooster.app.data.ScreenRecordingService::class.java).apply {
+                            action = com.vanbooster.app.data.ScreenRecordingService.ACTION_STOP
+                        })
+                        recording = false
+                        recordingMessage = "Recording stopped. Check the app-specific Movies folder for the MP4."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Stop recording") }
+                } else {
+                    Button(onClick = {
+                        val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                        projectionLauncher.launch(manager.createScreenCaptureIntent())
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Start screen recording") }
+                }
             }
         }
         item { BenchmarkPanel() }
