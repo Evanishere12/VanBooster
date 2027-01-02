@@ -741,7 +741,10 @@ private fun SettingsScreen(
                 Text("Optional Shizuku shell controls. Only choose modes Android reports as supported. Reset buttons restore Android defaults. If the device rejects a command, no change is applied.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val shellReady = Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-                Text(if (shellReady) "Shizuku shell access ready." else "Connect Shizuku and grant VanBooster permission to enable controls.",
+                val refreshControlReady = telemetryStatus["refresh_control"]?.first == true
+                val resolutionControlReady = telemetryStatus["resolution_control"]?.first == true && device.displayModes.isNotEmpty()
+                val densityControlReady = telemetryStatus["density_control"]?.first == true
+                Text(if (shellReady) "Shizuku shell access ready. Controls are enabled only after a successful capability probe." else "Connect Shizuku and grant VanBooster permission to enable controls.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Supported display modes", fontWeight = FontWeight.SemiBold)
                 device.displayModes.forEach { modeLabel ->
@@ -756,7 +759,7 @@ private fun SettingsScreen(
                                     onDisplayActionResult(result)
                                 }
                             },
-                            enabled = shellReady,
+                            enabled = shellReady && refreshControlReady,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Use ${width}×${height} at ${rate} Hz") }
                     }
@@ -772,12 +775,12 @@ private fun SettingsScreen(
                             ShizukuRuntime.performDeviceAction(context, "refresh_set", mode.first + "x" + mode.second + "@" + mode.third) { onDisplayActionResult(it) }
                         }
                     },
-                    enabled = shellReady && highestMode != null,
+                    enabled = shellReady && refreshControlReady && highestMode != null,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Automatically select highest supported refresh rate") }
                 OutlinedButton(
                     onClick = { ShizukuRuntime.performDeviceAction(context, "refresh_reset", "") { onDisplayActionResult(it) } },
-                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                    enabled = shellReady && refreshControlReady, modifier = Modifier.fillMaxWidth()
                 ) { Text("Reset preferred refresh/display mode") }
                 Text("Resolution override", fontWeight = FontWeight.SemiBold)
                 device.displayModes.mapNotNull { label ->
@@ -785,42 +788,43 @@ private fun SettingsScreen(
                 }.distinct().forEach { (width, height) ->
                     OutlinedButton(
                         onClick = { ShizukuRuntime.performDeviceAction(context, "resolution_set", "${width}x${height}") { onDisplayActionResult(it) } },
-                        enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                        enabled = shellReady && resolutionControlReady, modifier = Modifier.fillMaxWidth()
                     ) { Text("Set resolution ${width}×${height}") }
                 }
                 OutlinedButton(
                     onClick = { ShizukuRuntime.performDeviceAction(context, "resolution_reset", "") { onDisplayActionResult(it) } },
-                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                    enabled = shellReady && resolutionControlReady, modifier = Modifier.fillMaxWidth()
                 ) { Text("Reset resolution to device default") }
                 Text("Display density (DPI)", fontWeight = FontWeight.SemiBold)
                 val currentDpi = context.resources.displayMetrics.densityDpi
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { ShizukuRuntime.performDeviceAction(context, "density_set", (currentDpi * 0.9f).toInt().toString()) { onDisplayActionResult(it) } },
-                        enabled = shellReady, modifier = Modifier.weight(1f)
+                        enabled = shellReady && densityControlReady, modifier = Modifier.weight(1f)
                     ) { Text("Smaller UI") }
                     OutlinedButton(
                         onClick = { ShizukuRuntime.performDeviceAction(context, "density_set", (currentDpi * 1.1f).toInt().toString()) { onDisplayActionResult(it) } },
-                        enabled = shellReady, modifier = Modifier.weight(1f)
+                        enabled = shellReady && densityControlReady, modifier = Modifier.weight(1f)
                     ) { Text("Larger UI") }
                 }
                 OutlinedButton(
                     onClick = { ShizukuRuntime.performDeviceAction(context, "density_reset", "") { onDisplayActionResult(it) } },
-                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                    enabled = shellReady && densityControlReady, modifier = Modifier.fillMaxWidth()
                 ) { Text("Reset DPI to device default") }
                 OutlinedButton(
                     onClick = {
                         ShizukuRuntime.performDeviceAction(context, "display_reset_all", "") { onDisplayActionResult(it) }
                     },
-                    enabled = shellReady,
+                    enabled = shellReady && (refreshControlReady || resolutionControlReady || densityControlReady),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Restore all display defaults") }
+                ) { Text("Restore supported display defaults") }
                 Text("Changing resolution or DPI can alter layout and readability. Use reset controls if the result is uncomfortable. OEM restrictions may reject these commands.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { FeatureDetail("Refresh-rate control", "Shizuku command available where supported", "Selects only a display mode reported by Android. The OEM may reject preferred-mode requests; reset clears the override.", true) }
-        item { FeatureDetail("Resolution and DPI controls", "Shizuku controls available", "Uses Android wm overrides with explicit reset-to-default actions. Device/OEM behavior must still be tested.", true) }
+        item { FeatureDetail("Refresh-rate control", if (telemetryStatus["refresh_control"]?.first == true) "Command detected" else "Unsupported / not exposed", telemetryStatus["refresh_control"]?.second ?: "Waiting for a Shizuku capability probe.", telemetryStatus["refresh_control"]?.first == true) }
+        item { FeatureDetail("Resolution control", if (telemetryStatus["resolution_control"]?.first == true && device.displayModes.isNotEmpty()) "Command detected" else "Unsupported / not exposed", telemetryStatus["resolution_control"]?.second ?: "Waiting for a Shizuku capability probe.", telemetryStatus["resolution_control"]?.first == true && device.displayModes.isNotEmpty()) }
+        item { FeatureDetail("DPI control", if (telemetryStatus["density_control"]?.first == true) "Command detected" else "Unsupported / not exposed", telemetryStatus["density_control"]?.second ?: "Waiting for a Shizuku capability probe.", telemetryStatus["density_control"]?.first == true) }
         item { FeatureDetail("CPU benchmarking", "Available", "A short local CPU digest workload is implemented. Its operations-per-second result is device-specific and is not a standardized gaming score.", true) }
         item { FeatureDetail("Process management", "Per-app stop action available", "The Games tab now provides an explicit Stop app action for selected apps through Shizuku. This closes the chosen app; it is not a RAM cleaner.", true) }
         item { FeatureDetail("Per-game CPU/GPU tuning", "Android Game Mode only", "Saved game profiles request Android Game Mode where supported. Direct CPU/GPU frequency and voltage controls remain unavailable because no stable public OEM interface exists.", false) }
