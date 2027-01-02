@@ -19,7 +19,8 @@ data class DeviceSnapshot(
     val batteryPercent: Int, val charging: Boolean, val batteryTemperatureC: Double?,
     val thermal: String, val device: String, val android: String,
     val networkType: String, val internetValidated: Boolean, val powerSaveMode: Boolean,
-    val displayRefreshRateHz: Float?
+    val displayRefreshRateHz: Float?, val supportedRefreshRatesHz: List<Float>,
+    val displayModes: List<String>
 )
 
 class DeviceMonitor(private val context: Context) {
@@ -88,13 +89,17 @@ class DeviceMonitor(private val context: Context) {
             NetworkCapabilities.NET_CAPABILITY_VALIDATED
         ) == true
 
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        val supportedModes = display?.supportedModes?.toList().orEmpty()
+        val supportedRates = supportedModes.map { it.refreshRate }.distinct().sorted()
+        val modeLabels = supportedModes.map { "${it.physicalWidth}×${it.physicalHeight} @ ${it.refreshRate.toInt()} Hz" }.distinct()
         return DeviceSnapshot(
             used, total, readCpuUsage(), usedStorage, totalStorage, battery, bm.isCharging,
             batteryTemperature, thermal, Build.MANUFACTURER + " " + Build.MODEL,
             Build.VERSION.RELEASE ?: "Unknown", networkType, internetValidated,
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode,
-            (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
-                .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate
+            display?.refreshRate, supportedRates, modeLabels
         )
     }
 }
