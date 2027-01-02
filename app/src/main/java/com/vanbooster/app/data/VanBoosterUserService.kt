@@ -182,7 +182,7 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
             it.contains(packageName, ignoreCase = true) && Regex("[0-9]+(?:\\.[0-9]+)?%").containsMatchIn(it)
         }
         val cpu = cpuLine?.let { Regex("([0-9]+(?:\\.[0-9]+)?)%").find(it)?.groupValues?.get(1) }
-        output += "cpu_percent|\${cpu ?: "unavailable"}"
+        output += "cpu_percent|${cpu ?: "unavailable"}"
         val gpuPaths = listOf(
             "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
             "/sys/class/misc/mali0/device/utilization",
@@ -194,7 +194,7 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
                 raw.toFloatOrNull()?.takeIf { it in 0f..100f }
             } catch (_: Exception) { null }
         }
-        output += "gpu_percent|\${gpu?.toString() ?: "unavailable"}"
+        output += "gpu_percent|${gpu?.toString() ?: "unavailable"}"
         val zones = java.io.File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
         val gpuTemp = zones.firstNotNullOfOrNull { zone ->
             try {
@@ -205,28 +205,28 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
                 } else null
             } catch (_: Exception) { null }
         }
-        output += "gpu_temp_c|\${gpuTemp?.toString() ?: "unavailable"}"
+        output += "gpu_temp_c|${gpuTemp?.toString() ?: "unavailable"}"
         val layers = runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--list"))
             .lineSequence().filter { it.contains(packageName, ignoreCase = true) }.take(8).toList()
-        val timestamps = layers.asSequence().flatMap { layer ->
+        val timestamps: List<Long> = layers.flatMap { layer ->
             runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--latency", layer))
                 .lineSequence().mapNotNull { line ->
-                    val values = line.trim().split(Regex("\\\\s+")).mapNotNull { it.toLongOrNull() }
+                    val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
                     values.getOrNull(1)?.takeIf { it > 0L }
-                }
-        }.distinct().sorted().takeLast(120).toList()
+                }.toList()
+        }.distinct().sorted().takeLast(120)
         if (timestamps.size >= 3) {
-            val deltas = timestamps.zipWithNext { a, b -> b - a }.filter { it in 1_000_000L..1_000_000_000L }
-            val average = deltas.takeIf { it.isNotEmpty() }?.average()
+            val deltas: List<Long> = timestamps.zipWithNext { a, b -> b - a }.filter { it in 1_000_000L..1_000_000_000L }
+            val average: Double? = if (deltas.isNotEmpty()) deltas.average() else null
             val fps = average?.let { 1_000_000_000.0 / it }
-            output += "fps|\${fps?.let { "%.1f".format(java.util.Locale.US, it) } ?: "unavailable"}"
-            output += "frame_ms|\${average?.let { "%.2f".format(java.util.Locale.US, it / 1_000_000.0) } ?: "unavailable"}"
+            output += "fps|${fps?.let { "%.1f".format(java.util.Locale.US, it) } ?: "unavailable"}"
+            output += "frame_ms|${average?.let { "%.2f".format(java.util.Locale.US, it / 1_000_000.0) } ?: "unavailable"}"
         } else {
             output += "fps|unavailable"
             output += "frame_ms|unavailable"
         }
         output += "per_game_gpu|unavailable"
-        return output.joinToString("\\n")
+        return output.joinToString("\n")
     }
 
     private fun runShellCommand(command: List<String>): String {
