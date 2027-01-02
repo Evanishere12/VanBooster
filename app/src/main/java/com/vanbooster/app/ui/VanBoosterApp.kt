@@ -490,10 +490,19 @@ private fun MonitorScreen(
             liveTelemetry = emptyMap()
         }
     }
-    var recording by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.isRecording(context)) }
     var recordingMessage by remember { mutableStateOf("Screen recording requires your approval each time.") }
     var savedRecordings by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.list(context)) }
     fun refreshRecordings() { savedRecordings = com.vanbooster.app.data.RecordingRepository.list(context) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            recording = com.vanbooster.app.data.RecordingRepository.isRecording(context)
+            val serviceMessage = com.vanbooster.app.data.RecordingRepository.statusMessage(context)
+            if (serviceMessage.isNotBlank()) recordingMessage = serviceMessage
+            refreshRecordings()
+            delay(1000)
+        }
+    }
     val projectionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -505,9 +514,7 @@ private fun MonitorScreen(
             }
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
-                recording = true
-                recordingMessage = "Recording request sent. Android capture is starting."
-                refreshRecordings()
+                recordingMessage = "Recording request sent. Waiting for the recorder to confirm startup."
             } catch (error: Exception) {
                 recordingMessage = "Could not start recording: ${error.message ?: "service error"}"
             }
@@ -574,12 +581,15 @@ private fun MonitorScreen(
                 Text(recordingMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (recording) {
                     Button(onClick = {
-                        context.startService(android.content.Intent(context, com.vanbooster.app.data.ScreenRecordingService::class.java).apply {
-                            action = com.vanbooster.app.data.ScreenRecordingService.ACTION_STOP
-                        })
-                        recording = false
-                        recordingMessage = "Recording stopped. Refresh the list if the MP4 has not appeared yet."
-                        refreshRecordings()
+                        try {
+                            androidx.core.content.ContextCompat.startForegroundService(context,
+                                android.content.Intent(context, com.vanbooster.app.data.ScreenRecordingService::class.java).apply {
+                                    action = com.vanbooster.app.data.ScreenRecordingService.ACTION_STOP
+                                })
+                            recordingMessage = "Stop requested. Waiting for the recorder to finalize the MP4."
+                        } catch (error: Exception) {
+                            recordingMessage = "Could not stop recording: " + (error.message ?: "service error")
+                        }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Stop recording") }
                 } else {
                     Button(onClick = {
@@ -601,6 +611,33 @@ private fun MonitorScreen(
                                 Text(clip.sizeLabel, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            TextButton(onClick = {
+                                try {
+                                    val file = com.vanbooster.app.data.RecordingRepository.file(context, clip.name)
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "video/mp4")
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(intent, "Play recording"))
+                                } catch (error: Exception) {
+                                    recordingMessage = "No compatible video player found: " + (error.message ?: "unable to open file")
+                                }
+                            }) { Text("Play") }
+                            TextButton(onClick = {
+                                try {
+                                    val file = com.vanbooster.app.data.RecordingRepository.file(context, clip.name)
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "video/mp4"
+                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(intent, "Share recording"))
+                                } catch (error: Exception) {
+                                    recordingMessage = "Could not share recording: " + (error.message ?: "unable to open share sheet")
+                                }
+                            }) { Text("Share / export") }
                             TextButton(onClick = {
                                 if (com.vanbooster.app.data.RecordingRepository.delete(context, clip.name)) {
                                     refreshRecordings()
