@@ -451,6 +451,8 @@ private fun MonitorScreen(
     val context = LocalContext.current
     var recording by remember { mutableStateOf(false) }
     var recordingMessage by remember { mutableStateOf("Screen recording requires your approval each time.") }
+    var savedRecordings by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.list(context)) }
+    fun refreshRecordings() { savedRecordings = com.vanbooster.app.data.RecordingRepository.list(context) }
     val projectionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -463,7 +465,8 @@ private fun MonitorScreen(
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
                 recording = true
-                recordingMessage = "Recording started. Use Stop recording to finish and save the MP4."
+                recordingMessage = "Recording request sent. Android capture is starting."
+                refreshRecordings()
             } catch (error: Exception) {
                 recordingMessage = "Could not start recording: ${error.message ?: "service error"}"
             }
@@ -534,7 +537,8 @@ private fun MonitorScreen(
                             action = com.vanbooster.app.data.ScreenRecordingService.ACTION_STOP
                         })
                         recording = false
-                        recordingMessage = "Recording stopped. Check the app-specific Movies folder for the MP4."
+                        recordingMessage = "Recording stopped. Refresh the list if the MP4 has not appeared yet."
+                        refreshRecordings()
                     }, modifier = Modifier.fillMaxWidth()) { Text("Stop recording") }
                 } else {
                     Button(onClick = {
@@ -542,6 +546,33 @@ private fun MonitorScreen(
                         projectionLauncher.launch(manager.createScreenCaptureIntent())
                     }, modifier = Modifier.fillMaxWidth()) { Text("Start screen recording") }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Saved recordings", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { refreshRecordings() }) { Text("Refresh") }
+                }
+                if (savedRecordings.isEmpty()) {
+                    Text("No MP4 recordings found yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    savedRecordings.forEach { clip ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(clip.name, fontWeight = FontWeight.SemiBold)
+                                Text(clip.sizeLabel, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = {
+                                if (com.vanbooster.app.data.RecordingRepository.delete(context, clip.name)) {
+                                    refreshRecordings()
+                                    recordingMessage = "Deleted " + clip.name
+                                } else {
+                                    recordingMessage = "Could not delete " + clip.name
+                                }
+                            }) { Text("Delete") }
+                        }
+                    }
+                }
+                Text("Files are stored in VanBooster's app-specific Movies folder. Android removes them when the app is uninstalled.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item { BenchmarkPanel() }
@@ -671,7 +702,7 @@ private fun SettingsScreen(
         item {
             GlassPanel {
                 Text("About VanBooster", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.3.3 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.3.5 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
