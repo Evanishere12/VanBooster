@@ -147,6 +147,29 @@ object ShizukuRuntime {
         }
     }
 
+    fun probeTelemetry(context: Context, packageName: String, onResult: (String) -> Unit) {
+        if (!Shizuku.pingBinder()) { onResult("Shizuku service is not running."); return }
+        if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onResult("Grant VanBooster Shizuku permission to check privileged telemetry sources."); return
+        }
+        disconnect()
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, VanBoosterUserService::class.java.name)
+        ).daemon(false).tag("vanbooster-telemetry-probe").version(4)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (service == null) { onResult("Telemetry probe service returned no binder."); return }
+                try { onResult(IVanBoosterUserService.Stub.asInterface(service).probeTelemetry(packageName)) }
+                catch (error: Exception) { onResult("Telemetry probe failed: " + (error.message ?: error.javaClass.simpleName)) }
+                finally { disconnect() }
+            }
+            override fun onServiceDisconnected(name: ComponentName?) { onResult("Telemetry probe service disconnected.") }
+        }
+        activeArgs = args
+        activeConnection = connection
+        try { Shizuku.bindUserService(args, connection) }
+        catch (error: Exception) { activeArgs = null; activeConnection = null; onResult("Unable to bind telemetry probe: " + (error.message ?: error.javaClass.simpleName)) }
+    }
     fun disconnect() {
         val args = activeArgs
         val connection = activeConnection
