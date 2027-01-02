@@ -659,7 +659,7 @@ private fun SettingsScreen(
             Text("ADVANCED FEATURES", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item { FeatureDetail("Android Game Mode", if (gameModeAvailable) "Available" else "Unavailable", if (android.os.Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer." else if (!gameModeAvailable) "Requires a running Shizuku service and granted VanBooster permission. OEM support can still vary." else "Shizuku permission is ready. Individual game support is checked by Android.", gameModeAvailable) }
-        item { FeatureDetail("Screen recording", "Unavailable", "MediaProjection capture and its foreground service are not implemented yet.", false) }
+        item { FeatureDetail("Screen recording", "Available", "Start from the Monitor tab. Requires Android capture approval for every recording session.", true) }
         item { FeatureDetail("Refresh-rate control", "Unavailable", "Android reports the current refresh rate, but generic third-party apps cannot reliably force every device display mode.", false) }
         item { FeatureDetail("Resolution and DPI controls", "Unavailable", "Requires device-compatible privileged display commands and a recovery-safe implementation. Not enabled yet.", false) }
         item { FeatureDetail("CPU benchmarking", "Available", "A short local CPU digest workload is implemented. Its operations-per-second result is device-specific and is not a standardized gaming score.", true) }
