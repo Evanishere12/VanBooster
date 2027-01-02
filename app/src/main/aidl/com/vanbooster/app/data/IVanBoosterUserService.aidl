@@ -4,5 +4,6 @@ interface IVanBoosterUserService {
     String getRuntimeInfo() = 1;
     String setGameMode(String packageName, String mode) = 2;
     String performDeviceAction(String action, String value) = 3;
+    String probeTelemetry(String packageName) = 4;
     void destroy() = 16777114;
 }
