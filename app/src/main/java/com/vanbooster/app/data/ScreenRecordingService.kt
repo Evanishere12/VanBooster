@@ -35,6 +35,7 @@ class ScreenRecordingService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var outputFile: File? = null
     private var started = false
+    private var stopping = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -98,6 +99,8 @@ class ScreenRecordingService : Service() {
     }
 
     private fun stopRecording() {
+        if (stopping) return
+        stopping = true
         try { if (started) recorder?.stop() } catch (_: RuntimeException) { outputFile?.delete() }
         started = false
         try { virtualDisplay?.release() } catch (_: Exception) { }
