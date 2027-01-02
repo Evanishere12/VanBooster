@@ -147,7 +147,7 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         results += "per_game_cpu|$cpuSupported|" + if (cpuSupported) "Android cpuinfo currently reports the selected package; availability may change when it is not running." else "Android did not expose a CPU usage row for the selected game. Open the game and probe again."
 
         results += "per_game_gpu|false|Android exposes no generic per-process GPU utilization API; global GPU nodes cannot identify one game reliably."
-        return results.joinToString("\\n")
+        return results.joinToString("\n")
     }
     private fun runShellCommand(command: List<String>): String {
         return try {
