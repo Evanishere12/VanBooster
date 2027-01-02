@@ -512,6 +512,8 @@ private fun MonitorScreen(
         item { Detail("Thermal status", device.thermal, "Android thermal status, not a numeric CPU/GPU temperature") }
         item { Detail("System battery saver", if (device.powerSaveMode) "Enabled" else "Disabled", "Android system power-saving mode status. VanBooster does not change this setting.") }
         item { Detail("Display refresh rate", device.displayRefreshRateHz?.let { String.format(Locale.US, "%.0f Hz", it) } ?: "Unavailable", "Current default display refresh rate reported by Android. The value may change with adaptive refresh-rate behavior.") }
+        item { Detail("Supported display refresh rates", if (device.supportedRefreshRatesHz.isEmpty()) "Unavailable" else device.supportedRefreshRatesHz.joinToString(" / ") { String.format(Locale.US, "%.0f Hz", it) }, "Display modes reported by Android. This is detection only; VanBooster does not force a refresh rate.") }
+        item { Detail("Supported display modes", if (device.displayModes.isEmpty()) "Unavailable" else device.displayModes.joinToString(" • "), "Resolution and refresh-rate combinations exposed by the active display. No display settings are changed.") }
         item { Detail("Device", device.device, "Android " + device.android) }
         item {
             GlassPanel {
@@ -660,7 +662,7 @@ private fun SettingsScreen(
         }
         item { FeatureDetail("Android Game Mode", if (gameModeAvailable) "Available" else "Unavailable", if (android.os.Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer." else if (!gameModeAvailable) "Requires a running Shizuku service and granted VanBooster permission. OEM support can still vary." else "Shizuku permission is ready. Individual game support is checked by Android.", gameModeAvailable) }
         item { FeatureDetail("Screen recording", "Available", "Start from the Monitor tab. Requires Android capture approval for every recording session.", true) }
-        item { FeatureDetail("Refresh-rate control", "Unavailable", "Android reports the current refresh rate, but generic third-party apps cannot reliably force every device display mode.", false) }
+        item { FeatureDetail("Refresh-rate control", "Detection available; control unavailable", "VanBooster now detects the display modes and refresh rates reported by Android in Monitor. Changing them still requires a supported device-specific privileged interface.", false) }
         item { FeatureDetail("Resolution and DPI controls", "Unavailable", "Requires device-compatible privileged display commands and a recovery-safe implementation. Not enabled yet.", false) }
         item { FeatureDetail("CPU benchmarking", "Available", "A short local CPU digest workload is implemented. Its operations-per-second result is device-specific and is not a standardized gaming score.", true) }
         item { FeatureDetail("Process management", "Unavailable", "Android restricts third-party process control. VanBooster will not offer a misleading RAM-cleaner action.", false) }
