@@ -7,6 +7,7 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 - Refined liquid-glass-inspired dark dashboard and bottom navigation, with translucent layered panels, cyan/violet edge highlights, and gradient lighting. Effects are Compose-drawn for lightweight rendering; they do not use expensive real-time backdrop blur or optical refraction.
 - Live RAM usage, best-effort total CPU activity from `/proc/stat` when readable, storage usage, battery percentage/charging state, battery sensor temperature when exposed, device model, Android version, and Android thermal status.
 - Five-second monitoring refresh with a pause toggle.
+- Short, cancellable on-device CPU benchmark using a SHA-256 workload. The displayed operations-per-second value is a local comparative estimate, not a standardized benchmark or game-FPS prediction.
 - Active network transport and Android-validated internet connectivity status (not a ping or speed test).
 - Android system Battery Saver status shown in the monitor; this is read-only and VanBooster does not toggle the device setting.
 - Current default display refresh rate reported by Android, with adaptive refresh-rate behavior noted; this is read-only.
@@ -24,12 +25,12 @@ Native Android gaming companion built with Kotlin and Jetpack Compose.
 
 ## Greyed-out / not yet available features
 
-The Settings screen lists unavailable advanced features and disables them until a real implementation and its requirements are present. These currently include FPS/frame-time telemetry, GPU metrics, screen recording, refresh-rate forcing, resolution/DPI controls, benchmarking, process management, and per-game CPU/GPU tuning. The existing read-only refresh-rate and thermal status readings remain available where Android exposes them.
+The Settings screen lists unavailable advanced features and disables them until a real implementation and its requirements are present. These currently include FPS/frame-time telemetry, GPU metrics, screen recording, refresh-rate forcing, resolution/DPI controls, process management, and per-game CPU/GPU tuning. CPU-only benchmarking is now implemented; GPU benchmarking is not. The existing read-only refresh-rate and thermal status readings remain available where Android exposes them.
 
 ## In progress / not yet available
 
 - Broad privileged system tuning beyond Android Game Mode. The Shizuku UserService only exposes validated Game Mode values and diagnostic information; it does not execute arbitrary user-provided commands.
-- FPS and numeric CPU/GPU temperature/clock telemetry. The CPU activity figure is system-wide and is not a per-game metric.
+- FPS and numeric CPU/GPU temperature/clock telemetry. The CPU benchmark is a separate short workload and does not provide live CPU telemetry. The CPU activity figure is system-wide and is not a per-game metric.
 - Approximate TCP connection latency measurement to Cloudflare 1.1.1.1:443 while the Monitor screen is active. This is not ICMP ping or game-server latency; results depend on network routing and radio conditions.
 - ICMP ping history and throughput testing are not included.
 - Notification filtering beyond Android's system-wide Do Not Disturb mode, screen recording shortcuts, actual per-game system tuning, and background process controls.
