@@ -173,6 +173,62 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         results += "refresh_control|$refreshSupported|" + if (refreshSupported) "Android display shell reports preferred-mode commands." else "Preferred display-mode shell commands were not reported by Android."
         return results.joinToString("\n")
     }
+
+    override fun sampleTelemetry(packageName: String): String {
+        if (!packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) return "error|Invalid game package name."
+        val output = mutableListOf<String>()
+        val cpuInfo = runShellCommand(listOf("dumpsys", "cpuinfo"))
+        val cpuLine = cpuInfo.lineSequence().firstOrNull {
+            it.contains(packageName, ignoreCase = true) && Regex("[0-9]+(?:\\.[0-9]+)?%").containsMatchIn(it)
+        }
+        val cpu = cpuLine?.let { Regex("([0-9]+(?:\\.[0-9]+)?)%").find(it)?.groupValues?.get(1) }
+        output += "cpu_percent|\${cpu ?: "unavailable"}"
+        val gpuPaths = listOf(
+            "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+            "/sys/class/misc/mali0/device/utilization",
+            "/sys/devices/platform/11800000.mali/utilization"
+        )
+        val gpu = gpuPaths.firstNotNullOfOrNull { path ->
+            try {
+                val raw = java.io.File(path).readText().trim().removeSuffix("%")
+                raw.toFloatOrNull()?.takeIf { it in 0f..100f }
+            } catch (_: Exception) { null }
+        }
+        output += "gpu_percent|\${gpu?.toString() ?: "unavailable"}"
+        val zones = java.io.File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
+        val gpuTemp = zones.firstNotNullOfOrNull { zone ->
+            try {
+                val type = java.io.File(zone, "type").readText().trim()
+                val raw = java.io.File(zone, "temp").readText().trim().toFloatOrNull()
+                if (type.contains("gpu", ignoreCase = true) && raw != null && raw > 0f) {
+                    if (raw > 1000f) raw / 1000f else raw
+                } else null
+            } catch (_: Exception) { null }
+        }
+        output += "gpu_temp_c|\${gpuTemp?.toString() ?: "unavailable"}"
+        val layers = runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--list"))
+            .lineSequence().filter { it.contains(packageName, ignoreCase = true) }.take(8).toList()
+        val timestamps = layers.asSequence().flatMap { layer ->
+            runShellCommand(listOf("dumpsys", "SurfaceFlinger", "--latency", layer))
+                .lineSequence().mapNotNull { line ->
+                    val values = line.trim().split(Regex("\\\\s+")).mapNotNull { it.toLongOrNull() }
+                    values.getOrNull(1)?.takeIf { it > 0L }
+                }
+        }.distinct().sorted().takeLast(120).toList()
+        if (timestamps.size >= 3) {
+            val deltas = timestamps.zipWithNext { a, b -> b - a }.filter { it in 1_000_000L..1_000_000_000L }
+            val average = deltas.takeIf { it.isNotEmpty() }?.average()
+            val fps = average?.let { 1_000_000_000.0 / it }
+            output += "fps|\${fps?.let { "%.1f".format(java.util.Locale.US, it) } ?: "unavailable"}"
+            output += "frame_ms|\${average?.let { "%.2f".format(java.util.Locale.US, it / 1_000_000.0) } ?: "unavailable"}"
+        } else {
+            output += "fps|unavailable"
+            output += "frame_ms|unavailable"
+        }
+        output += "per_game_gpu|unavailable"
+        return output.joinToString("\\n")
+    }
+
     private fun runShellCommand(command: List<String>): String {
         return try {
             val process = ProcessBuilder(command).redirectErrorStream(true).start()
