@@ -168,7 +168,7 @@ fun VanBoosterApp() {
                 }
                 Tab.GAMES -> GamesScreen(apps, repository, context, gameModeAvailable) { notice = it }
                 Tab.MONITOR -> MonitorScreen(
-                    device, autoRefresh, usageAccess,
+                    device, autoRefresh, usageAccess, telemetryStatus,
                     { autoRefresh = it },
                     { GameUsageAccess.openAccessSettings(context) }
                 )
@@ -465,6 +465,7 @@ private fun MonitorScreen(
     device: DeviceSnapshot,
     enabled: Boolean,
     usageAccess: Boolean,
+    telemetryStatus: Map<String, Pair<Boolean, String>>,
     onEnabled: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit
 ) {
@@ -611,7 +612,7 @@ private fun MonitorScreen(
             items.forEach { (key, name, fallback) ->
                 val result = telemetryStatus[key]
                 val available = result?.first == true
-                FeatureDetail(name, if (available) "Source detected" else "Unsupported / not exposed", result?.second ?: fallback, available)
+                FeatureDetail(name, if (available) "Source detected" else "Unsupported / not exposed", (result?.second ?: fallback) + if (available) " Live sampling is not yet connected to this display." else "", false)
             }
             Text("Detection checks readable interfaces only. A detected source is not a guarantee of accurate live readings; unsupported items remain disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
