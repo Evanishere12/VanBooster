@@ -31,6 +31,7 @@ import com.vanbooster.app.data.ShizukuRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private enum class Tab { HOME, GAMES, MONITOR, SETTINGS }
@@ -593,14 +594,14 @@ private fun SettingsScreen(
         item { FeatureDetail("Screen recording", "Unavailable", "MediaProjection capture and its foreground service are not implemented yet.", false) }
         item { FeatureDetail("Refresh-rate control", "Unavailable", "Android reports the current refresh rate, but generic third-party apps cannot reliably force every device display mode.", false) }
         item { FeatureDetail("Resolution and DPI controls", "Unavailable", "Requires device-compatible privileged display commands and a recovery-safe implementation. Not enabled yet.", false) }
-        item { FeatureDetail("Benchmarking", "Unavailable", "A repeatable on-device benchmark workload and validated scoring are not implemented yet.", false) }
+        item { FeatureDetail("CPU benchmarking", "Available", "A short local CPU digest workload is implemented. Its operations-per-second result is device-specific and is not a standardized gaming score.", true) }
         item { FeatureDetail("Process management", "Unavailable", "Android restricts third-party process control. VanBooster will not offer a misleading RAM-cleaner action.", false) }
         item { FeatureDetail("Per-game CPU/GPU tuning", "Unavailable", "No safe, supported vendor interface is detected by the current build.", false) }
         item { Detail("Current status", "Standard monitoring", notice) }
         item {
             GlassPanel {
                 Text("About VanBooster", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.3.1 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.3.3 • Development build", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
