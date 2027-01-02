@@ -473,11 +473,53 @@ private fun MonitorScreen(
                 OutlinedButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) { Text(if (usageAccess) "Open usage access settings" else "Enable usage access") }
             }
         }
+        item { BenchmarkPanel() }
         item { FeatureDetail("FPS and frame time", "Unavailable", "Android does not expose reliable per-game FPS/frame-time telemetry to ordinary apps. No synthetic readings are shown.", false) }
         item { FeatureDetail("GPU metrics", "Unavailable", "GPU temperature and utilization are vendor-specific and not consistently exposed by public Android APIs.", false) }
     }
 }
 
+@Composable
+private fun BenchmarkPanel() {
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    GlassPanel {
+        Text("CPU benchmark", style = MaterialTheme.typography.titleLarge)
+        Text("Runs a short CPU-only workload. This is a local estimate, not a standardized score or a prediction of game FPS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (running) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            Text("Running a short test…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        result?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                job?.cancel()
+                running = true
+                result = null
+                progress = 0f
+                job = scope.launch {
+                    try {
+                        val benchmark = com.vanbooster.app.data.CpuBenchmark.run { value -> progress = value }
+                        result = "Completed: ${String.format(Locale.US, "%,d", benchmark.operationsPerSecond)} ops/sec"
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        result = "Benchmark cancelled."
+                        throw error
+                    } catch (error: Exception) {
+                        result = "Benchmark failed: ${error.message ?: "unknown error"}"
+                    } finally {
+                        running = false
+                        progress = 1f
+                    }
+                }
+            }, enabled = !running) { Text("Run benchmark") }
+            OutlinedButton(onClick = { job?.cancel() }, enabled = running) { Text("Cancel") }
+        }
+        Text("Keep the phone ventilated and stop if it becomes uncomfortably warm.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 @Composable
 private fun SettingsScreen(
     device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean, dndAccess: Boolean, dndEnabled: Boolean,
