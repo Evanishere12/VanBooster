@@ -155,6 +155,17 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         results += "per_game_cpu|$cpuSupported|" + if (cpuSupported) "Android cpuinfo currently reports the selected package; availability may change when it is not running." else "Android did not expose a CPU usage row for the selected game. Open the game and probe again."
 
         results += "per_game_gpu|false|Android exposes no generic per-process GPU utilization API; global GPU nodes cannot identify one game reliably."
+        val sizeInfo = runShellCommand(listOf("wm", "size"))
+        val sizeSupported = sizeInfo.contains("Physical size", ignoreCase = true)
+        results += "resolution_control|$sizeSupported|" + if (sizeSupported) "Android wm size query succeeded." else "Android wm size query is unavailable or blocked."
+
+        val densityInfo = runShellCommand(listOf("wm", "density"))
+        val densitySupported = densityInfo.contains("Physical density", ignoreCase = true)
+        results += "density_control|$densitySupported|" + if (densitySupported) "Android wm density query succeeded." else "Android wm density query is unavailable or blocked."
+
+        val displayHelp = runShellCommand(listOf("cmd", "display", "help"))
+        val refreshSupported = displayHelp.contains("set-user-preferred-display-mode", ignoreCase = true) && displayHelp.contains("clear-user-preferred-display-mode", ignoreCase = true)
+        results += "refresh_control|$refreshSupported|" + if (refreshSupported) "Android display shell reports preferred-mode commands." else "Preferred display-mode shell commands were not reported by Android."
         return results.joinToString("\n")
     }
     private fun runShellCommand(command: List<String>): String {
