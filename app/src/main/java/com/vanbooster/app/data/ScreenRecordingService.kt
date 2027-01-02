@@ -45,6 +45,7 @@ class ScreenRecordingService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action != ACTION_START || started) return START_NOT_STICKY
+        RecordingRepository.setState(this, false, "Preparing Android screen capture…")
         createNotificationChannel()
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -59,8 +60,18 @@ class ScreenRecordingService : Service() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(EXTRA_RESULT_DATA)
         }
-        if (resultCode == 0 || resultData == null) { stopSelf(); return START_NOT_STICKY }
-        try { startCapture(resultCode, resultData) } catch (_: Exception) { stopRecording() }
+        if (resultCode == 0 || resultData == null) {
+            RecordingRepository.setState(this, false, "Recording failed: Android did not provide capture approval data.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        try {
+            startCapture(resultCode, resultData)
+            RecordingRepository.setState(this, true, "Recording is active.")
+        } catch (error: Exception) {
+            RecordingRepository.setState(this, false, "Recording failed to start: " + (error.message ?: error.javaClass.simpleName))
+            stopRecording()
+        }
         return START_NOT_STICKY
     }
 
@@ -102,6 +113,7 @@ class ScreenRecordingService : Service() {
         if (stopping) return
         stopping = true
         try { if (started) recorder?.stop() } catch (_: RuntimeException) { outputFile?.delete() }
+        val wasStarted = started
         started = false
         try { virtualDisplay?.release() } catch (_: Exception) { }
         virtualDisplay = null
@@ -109,6 +121,11 @@ class ScreenRecordingService : Service() {
         recorder = null
         try { projection?.stop() } catch (_: Exception) { }
         projection = null
+        if (wasStarted) {
+            RecordingRepository.setState(this, false, "Recording stopped. The MP4 has been finalized.")
+        } else if (RecordingRepository.isRecording(this)) {
+            RecordingRepository.setState(this, false, "Recording stopped before capture became active.")
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
