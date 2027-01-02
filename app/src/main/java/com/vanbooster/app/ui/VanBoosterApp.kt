@@ -59,6 +59,7 @@ fun VanBoosterApp() {
     var usageAccess by remember { mutableStateOf(GameUsageAccess.hasAccess(context)) }
     var dndAccess by remember { mutableStateOf(DoNotDisturbAccess.hasAccess(context)) }
     var dndEnabled by remember { mutableStateOf(DoNotDisturbAccess.isEnabled(context)) }
+    var telemetryStatus by remember { mutableStateOf<Map<String, Pair<Boolean, String>>>(emptyMap()) }
 
     DisposableEffect(Unit) {
         val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -126,6 +127,21 @@ fun VanBoosterApp() {
             delay(2000)
         }
     }
+    LaunchedEffect(tab, shizukuStatus) {
+        if (tab == Tab.SETTINGS) {
+            val packageName = repository.games().firstOrNull()?.packageName.orEmpty()
+            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                telemetryStatus = listOf("fps", "frame_time", "gpu_utilization", "gpu_temperature", "per_game_cpu", "per_game_gpu").associateWith { false to "Start Shizuku and grant VanBooster permission to probe this source." }
+            } else {
+                ShizukuRuntime.probeTelemetry(context, packageName) { raw ->
+                    telemetryStatus = raw.lineSequence().mapNotNull { line ->
+                        val fields = line.split("|", limit = 3)
+                        if (fields.size == 3) fields[0] to ((fields[1] == "true") to fields[2]) else null
+                    }.toMap()
+                }
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
         MaterialTheme.colorScheme.background, androidx.compose.ui.graphics.Color(0xFF101D31),
@@ -158,7 +174,7 @@ fun VanBoosterApp() {
                 )
                 Tab.SETTINGS -> SettingsScreen(
                     device, notice, shizukuStatus, shizukuRuntimeInfo, usageAccess, dndAccess, dndEnabled,
-                    gameModeAvailable, autoApplyProfiles,
+                    telemetryStatus, gameModeAvailable, autoApplyProfiles,
                     { enabled ->
                         autoApplyProfiles = enabled
                         profilePrefs.edit().putBoolean("auto_apply_profiles", enabled).apply()
@@ -582,8 +598,23 @@ private fun MonitorScreen(
             }
         }
         item { BenchmarkPanel() }
-        item { FeatureDetail("FPS and frame time", "Device telemetry not exposed", "VanBooster checks public Android monitoring only. Per-game FPS and frame-time are not reported unless the device/OEM exposes a reliable authorized interface; no fabricated values are displayed.", false) }
-        item { FeatureDetail("GPU metrics", "Device telemetry not exposed", "GPU temperature and utilization remain unavailable without a supported vendor telemetry interface. Battery temperature is not a substitute for GPU temperature.", false) }
+        item { Text("AUTOMATIC TELEMETRY DETECTION", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            val items = listOf(
+                Triple("fps", "Live in-game FPS", "Requires readable active-game SurfaceFlinger frame timestamps."),
+                Triple("frame_time", "Frame-time monitoring", "Requires readable active-game SurfaceFlinger frame timestamps."),
+                Triple("gpu_utilization", "GPU utilization", "Requires a readable vendor GPU utilization node."),
+                Triple("gpu_temperature", "GPU temperature", "Requires a thermal zone explicitly identified as GPU."),
+                Triple("per_game_cpu", "Per-game CPU usage", "Requires Android cpuinfo to expose the selected game process."),
+                Triple("per_game_gpu", "Per-game GPU usage", "Requires a vendor interface that attributes GPU load to one process.")
+            )
+            items.forEach { (key, name, fallback) ->
+                val result = telemetryStatus[key]
+                val available = result?.first == true
+                FeatureDetail(name, if (available) "Source detected" else "Unsupported / not exposed", result?.second ?: fallback, available)
+            }
+            Text("Detection checks readable interfaces only. A detected source is not a guarantee of accurate live readings; unsupported items remain disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -631,6 +662,7 @@ private fun BenchmarkPanel() {
 @Composable
 private fun SettingsScreen(
     device: DeviceSnapshot, notice: String, shizukuStatus: String, shizukuRuntimeInfo: String, usageAccess: Boolean, dndAccess: Boolean, dndEnabled: Boolean,
+    telemetryStatus: Map<String, Pair<Boolean, String>>,
     gameModeAvailable: Boolean, autoApplyProfiles: Boolean, onAutoApplyProfiles: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
