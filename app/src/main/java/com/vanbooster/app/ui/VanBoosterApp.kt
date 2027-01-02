@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import com.vanbooster.app.data.DeviceMonitor
 import com.vanbooster.app.data.DeviceSnapshot
 import com.vanbooster.app.data.GameRepository
@@ -493,6 +494,7 @@ private fun MonitorScreen(
     var recording by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.isRecording(context)) }
     var recordingMessage by remember { mutableStateOf("Screen recording requires your approval each time.") }
     var savedRecordings by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.list(context)) }
+    var selectedRecording by remember { mutableStateOf<String?>(null) }
     fun refreshRecordings() { savedRecordings = com.vanbooster.app.data.RecordingRepository.list(context) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -601,6 +603,30 @@ private fun MonitorScreen(
                     Text("Saved recordings", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { refreshRecordings() }) { Text("Refresh") }
                 }
+                selectedRecording?.let { selectedName ->
+                    val selectedFile = runCatching { com.vanbooster.app.data.RecordingRepository.file(context, selectedName) }.getOrNull()
+                    if (selectedFile != null) {
+                        Text("Now playing: " + selectedName, fontWeight = FontWeight.SemiBold)
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().height(220.dp),
+                            factory = { viewContext ->
+                                android.widget.VideoView(viewContext).apply {
+                                    val controller = android.widget.MediaController(viewContext)
+                                    controller.setAnchorView(this)
+                                    setMediaController(controller)
+                                    setVideoURI(androidx.core.content.FileProvider.getUriForFile(
+                                        viewContext, viewContext.packageName + ".files", selectedFile
+                                    ))
+                                    setOnPreparedListener { player -> player.isLooping = false; start() }
+                                }
+                            },
+                            update = { view -> if (!view.isPlaying) view.start() }
+                        )
+                        TextButton(onClick = { selectedRecording = null }) { Text("Close player") }
+                    } else {
+                        selectedRecording = null
+                    }
+                }
                 if (savedRecordings.isEmpty()) {
                     Text("No MP4 recordings found yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -613,13 +639,8 @@ private fun MonitorScreen(
                             }
                             TextButton(onClick = {
                                 try {
-                                    val file = com.vanbooster.app.data.RecordingRepository.file(context, clip.name)
-                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, "video/mp4")
-                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(android.content.Intent.createChooser(intent, "Play recording"))
+                                    com.vanbooster.app.data.RecordingRepository.file(context, clip.name)
+                                    selectedRecording = clip.name
                                 } catch (error: Exception) {
                                     recordingMessage = "No compatible video player found: " + (error.message ?: "unable to open file")
                                 }
