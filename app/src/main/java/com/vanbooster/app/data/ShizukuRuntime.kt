@@ -104,6 +104,49 @@ object ShizukuRuntime {
         }
     }
 
+    fun performDeviceAction(context: Context, action: String, value: String = "", onResult: (String) -> Unit) {
+        if (!Shizuku.pingBinder()) {
+            onResult("Start Shizuku before using this device control.")
+            return
+        }
+        if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onResult("Grant VanBooster Shizuku permission first.")
+            return
+        }
+        disconnect()
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context.packageName, VanBoosterUserService::class.java.name)
+        ).daemon(false).tag("vanbooster-device-control").version(3)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (service == null) {
+                    onResult("Shizuku UserService did not provide a binder.")
+                    return
+                }
+                try {
+                    val remote = IVanBoosterUserService.Stub.asInterface(service)
+                    onResult(remote.performDeviceAction(action, value))
+                } catch (error: Exception) {
+                    onResult("Device control failed: " + (error.message ?: error.javaClass.simpleName))
+                } finally {
+                    disconnect()
+                }
+            }
+            override fun onServiceDisconnected(name: ComponentName?) {
+                onResult("Shizuku UserService disconnected.")
+            }
+        }
+        activeArgs = args
+        activeConnection = connection
+        try {
+            Shizuku.bindUserService(args, connection)
+        } catch (error: Exception) {
+            activeArgs = null
+            activeConnection = null
+            onResult("Unable to bind Shizuku UserService: " + (error.message ?: error.javaClass.simpleName))
+        }
+    }
+
     fun disconnect() {
         val args = activeArgs
         val connection = activeConnection

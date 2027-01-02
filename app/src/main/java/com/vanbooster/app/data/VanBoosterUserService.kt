@@ -61,6 +61,77 @@ class VanBoosterUserService : IVanBoosterUserService.Stub() {
         }
     }
 
+    override fun performDeviceAction(action: String, value: String): String {
+        val command: List<String> = when (action) {
+            "resolution_set" -> {
+                val match = Regex("([0-9]{3,5})x([0-9]{3,5})").matchEntire(value)
+                    ?: return "Invalid resolution format."
+                val width = match.groupValues[1].toInt()
+                val height = match.groupValues[2].toInt()
+                if (width !in 320..10000 || height !in 320..10000) return "Resolution is outside the allowed safety range."
+                listOf("wm", "size", "${width}x${height}")
+            }
+            "resolution_reset" -> listOf("wm", "size", "reset")
+            "density_set" -> {
+                val dpi = value.toIntOrNull() ?: return "Invalid density value."
+                if (dpi !in 80..1000) return "DPI must be between 80 and 1000."
+                listOf("wm", "density", dpi.toString())
+            }
+            "density_reset" -> listOf("wm", "density", "reset")
+            "refresh_set" -> {
+                val match = Regex("([0-9]{3,5})x([0-9]{3,5})@([0-9]{2,3}(?:\\.[0-9]+)?)").matchEntire(value)
+                    ?: return "Invalid display mode format."
+                val width = match.groupValues[1].toInt()
+                val height = match.groupValues[2].toInt()
+                val rate = match.groupValues[3].toFloatOrNull() ?: return "Invalid refresh rate."
+                if (width !in 320..10000 || height !in 320..10000 || rate !in 24f..240f) return "Display mode is outside the allowed range."
+                listOf("cmd", "display", "set-user-preferred-display-mode", width.toString(), height.toString(), rate.toString(), "0")
+            }
+            "refresh_reset" -> listOf("cmd", "display", "clear-user-preferred-display-mode", "0")
+            "force_stop" -> {
+                if (!value.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) return "Invalid application package name."
+                listOf("am", "force-stop", value)
+            }
+            else -> return "Unsupported device action."
+        }
+        return runShellCommand(command)
+    }
+
+    private fun runShellCommand(command: List<String>): String {
+        return try {
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().use { input ->
+                        val buffer = CharArray(512)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            synchronized(output) { output.append(buffer, 0, count) }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            val finished = process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                reader.join(300)
+                "Command timed out: " + command.first()
+            } else {
+                reader.join(500)
+                val text = synchronized(output) { output.toString().trim() }
+                if (process.exitValue() == 0) {
+                    "Command accepted: " + command.first() + if (text.isBlank()) "" else " — " + text
+                } else {
+                    "Android rejected command: " + if (text.isBlank()) "exit ${process.exitValue()}" else text
+                }
+            }
+        } catch (error: Exception) {
+            "Command failed: " + (error.message ?: error.javaClass.simpleName)
+        }
+    }
+
     override fun destroy() {
         System.exit(0)
     }

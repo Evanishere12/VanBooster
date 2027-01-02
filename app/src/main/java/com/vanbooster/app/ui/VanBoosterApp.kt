@@ -396,6 +396,12 @@ private fun GamesScreen(apps: List<LaunchableApp>, repository: GameRepository, c
                             val ok = repository.launch(app.packageName)
                             onNotice(if (ok) "Launching " + app.label else "Could not launch " + app.label)
                         }) { Text("Launch") }
+                        OutlinedButton(onClick = {
+                            onNotice("Requesting Android to close " + app.label + "…")
+                            ShizukuRuntime.performDeviceAction(context, "force_stop", app.packageName, onNotice)
+                        }, enabled = Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                            Text("Stop app")
+                        }
                         var profile by remember(app.packageName, refresh) {
                             mutableStateOf(repository.profile(app.packageName))
                         }
@@ -576,8 +582,8 @@ private fun MonitorScreen(
             }
         }
         item { BenchmarkPanel() }
-        item { FeatureDetail("FPS and frame time", "Unavailable", "Android does not expose reliable per-game FPS/frame-time telemetry to ordinary apps. No synthetic readings are shown.", false) }
-        item { FeatureDetail("GPU metrics", "Unavailable", "GPU temperature and utilization are vendor-specific and not consistently exposed by public Android APIs.", false) }
+        item { FeatureDetail("FPS and frame time", "Device telemetry not exposed", "VanBooster checks public Android monitoring only. Per-game FPS and frame-time are not reported unless the device/OEM exposes a reliable authorized interface; no fabricated values are displayed.", false) }
+        item { FeatureDetail("GPU metrics", "Device telemetry not exposed", "GPU temperature and utilization remain unavailable without a supported vendor telemetry interface. Battery temperature is not a substitute for GPU temperature.", false) }
     }
 }
 
@@ -628,6 +634,10 @@ private fun SettingsScreen(
     gameModeAvailable: Boolean, autoApplyProfiles: Boolean, onAutoApplyProfiles: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit, onRequestDndAccess: () -> Unit, onDndChange: (Boolean) -> Unit, onRequestShizuku: () -> Unit, onTestShizuku: () -> Unit
 ) {
+    val context = LocalContext.current
+    fun onDisplayActionResult(result: String) {
+        android.widget.Toast.makeText(context, result, android.widget.Toast.LENGTH_LONG).show()
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             GlassPanel {
@@ -693,11 +703,74 @@ private fun SettingsScreen(
         }
         item { FeatureDetail("Android Game Mode", if (gameModeAvailable) "Available" else "Unavailable", if (android.os.Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer." else if (!gameModeAvailable) "Requires a running Shizuku service and granted VanBooster permission. OEM support can still vary." else "Shizuku permission is ready. Individual game support is checked by Android.", gameModeAvailable) }
         item { FeatureDetail("Screen recording", "Available", "Start from the Monitor tab. Requires Android capture approval for every recording session.", true) }
-        item { FeatureDetail("Refresh-rate control", "Detection available; control unavailable", "VanBooster now detects the display modes and refresh rates reported by Android in Monitor. Changing them still requires a supported device-specific privileged interface.", false) }
-        item { FeatureDetail("Resolution and DPI controls", "Unavailable", "Requires device-compatible privileged display commands and a recovery-safe implementation. Not enabled yet.", false) }
+        item {
+            GlassPanel {
+                Text("Display controls", style = MaterialTheme.typography.titleLarge)
+                Text("Optional Shizuku shell controls. Only choose modes Android reports as supported. Reset buttons restore Android defaults. If the device rejects a command, no change is applied.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val shellReady = Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                Text(if (shellReady) "Shizuku shell access ready." else "Connect Shizuku and grant VanBooster permission to enable controls.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Supported display modes", fontWeight = FontWeight.SemiBold)
+                device.displayModes.forEach { modeLabel ->
+                    val match = Regex("([0-9]{3,5})×([0-9]{3,5}) @ ([0-9]{2,3}) Hz").matchEntire(modeLabel)
+                    if (match != null) {
+                        val width = match.groupValues[1]
+                        val height = match.groupValues[2]
+                        val rate = match.groupValues[3]
+                        OutlinedButton(
+                            onClick = {
+                                ShizukuRuntime.performDeviceAction(context, "refresh_set", "${width}x${height}@${rate}") { result ->
+                                    onDisplayActionResult(result)
+                                }
+                            },
+                            enabled = shellReady,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Use ${width}×${height} at ${rate} Hz") }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { ShizukuRuntime.performDeviceAction(context, "refresh_reset", "") { onDisplayActionResult(it) } },
+                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                ) { Text("Reset preferred refresh/display mode") }
+                Text("Resolution override", fontWeight = FontWeight.SemiBold)
+                device.displayModes.mapNotNull { label ->
+                    Regex("([0-9]{3,5})×([0-9]{3,5}) @").find(label)?.let { it.groupValues[1] to it.groupValues[2] }
+                }.distinct().forEach { (width, height) ->
+                    OutlinedButton(
+                        onClick = { ShizukuRuntime.performDeviceAction(context, "resolution_set", "${width}x${height}") { onDisplayActionResult(it) } },
+                        enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                    ) { Text("Set resolution ${width}×${height}") }
+                }
+                OutlinedButton(
+                    onClick = { ShizukuRuntime.performDeviceAction(context, "resolution_reset", "") { onDisplayActionResult(it) } },
+                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                ) { Text("Reset resolution to device default") }
+                Text("Display density (DPI)", fontWeight = FontWeight.SemiBold)
+                val currentDpi = context.resources.displayMetrics.densityDpi
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { ShizukuRuntime.performDeviceAction(context, "density_set", (currentDpi * 0.9f).toInt().toString()) { onDisplayActionResult(it) } },
+                        enabled = shellReady, modifier = Modifier.weight(1f)
+                    ) { Text("Smaller UI") }
+                    OutlinedButton(
+                        onClick = { ShizukuRuntime.performDeviceAction(context, "density_set", (currentDpi * 1.1f).toInt().toString()) { onDisplayActionResult(it) } },
+                        enabled = shellReady, modifier = Modifier.weight(1f)
+                    ) { Text("Larger UI") }
+                }
+                OutlinedButton(
+                    onClick = { ShizukuRuntime.performDeviceAction(context, "density_reset", "") { onDisplayActionResult(it) } },
+                    enabled = shellReady, modifier = Modifier.fillMaxWidth()
+                ) { Text("Reset DPI to device default") }
+                Text("Changing resolution or DPI can alter layout and readability. Use reset controls if the result is uncomfortable. OEM restrictions may reject these commands.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { FeatureDetail("Refresh-rate control", "Shizuku command available where supported", "Selects only a display mode reported by Android. The OEM may reject preferred-mode requests; reset clears the override.", true) }
+        item { FeatureDetail("Resolution and DPI controls", "Shizuku controls available", "Uses Android wm overrides with explicit reset-to-default actions. Device/OEM behavior must still be tested.", true) }
         item { FeatureDetail("CPU benchmarking", "Available", "A short local CPU digest workload is implemented. Its operations-per-second result is device-specific and is not a standardized gaming score.", true) }
-        item { FeatureDetail("Process management", "Unavailable", "Android restricts third-party process control. VanBooster will not offer a misleading RAM-cleaner action.", false) }
-        item { FeatureDetail("Per-game CPU/GPU tuning", "Unavailable", "No safe, supported vendor interface is detected by the current build.", false) }
+        item { FeatureDetail("Process management", "Per-app stop action available", "The Games tab now provides an explicit Stop app action for selected apps through Shizuku. This closes the chosen app; it is not a RAM cleaner.", true) }
+        item { FeatureDetail("Per-game CPU/GPU tuning", "Android Game Mode only", "Saved game profiles request Android Game Mode where supported. Direct CPU/GPU frequency and voltage controls remain unavailable because no stable public OEM interface exists.", false) }
         item { Detail("Current status", "Standard monitoring", notice) }
         item {
             GlassPanel {
