@@ -169,6 +169,7 @@ fun VanBoosterApp() {
                 Tab.GAMES -> GamesScreen(apps, repository, context, gameModeAvailable) { notice = it }
                 Tab.MONITOR -> MonitorScreen(
                     device, autoRefresh, usageAccess, telemetryStatus,
+                    repository.games().firstOrNull()?.packageName.orEmpty(),
                     { autoRefresh = it },
                     { GameUsageAccess.openAccessSettings(context) }
                 )
@@ -466,12 +467,29 @@ private fun MonitorScreen(
     enabled: Boolean,
     usageAccess: Boolean,
     telemetryStatus: Map<String, Pair<Boolean, String>>,
+    selectedGamePackage: String,
     onEnabled: (Boolean) -> Unit,
     onRequestUsageAccess: () -> Unit
 ) {
     var latencyMs by remember { mutableStateOf<Long?>(null) }
     var latencyStatus by remember { mutableStateOf("Measuring…") }
+    var liveTelemetry by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val context = LocalContext.current
+    LaunchedEffect(selectedGamePackage, usageAccess) {
+        if (selectedGamePackage.isNotBlank() && usageAccess) {
+            while (true) {
+                ShizukuRuntime.sampleTelemetry(context, selectedGamePackage) { raw ->
+                    liveTelemetry = raw.lineSequence().mapNotNull { line ->
+                        val parts = line.split("|", limit = 2)
+                        if (parts.size == 2) parts[0] to parts[1] else null
+                    }.toMap()
+                }
+                kotlinx.coroutines.delay(3000)
+            }
+        } else {
+            liveTelemetry = emptyMap()
+        }
+    }
     var recording by remember { mutableStateOf(false) }
     var recordingMessage by remember { mutableStateOf("Screen recording requires your approval each time.") }
     var savedRecordings by remember { mutableStateOf(com.vanbooster.app.data.RecordingRepository.list(context)) }
@@ -612,9 +630,26 @@ private fun MonitorScreen(
             items.forEach { (key, name, fallback) ->
                 val result = telemetryStatus[key]
                 val available = result?.first == true
-                FeatureDetail(name, if (available) "Source detected" else "Unsupported / not exposed", (result?.second ?: fallback) + if (available) " Live sampling is not yet connected to this display." else "", false)
+                val sampleKey = when (key) {
+                    "fps" -> "fps"
+                    "frame_time" -> "frame_ms"
+                    "gpu_utilization" -> "gpu_percent"
+                    "gpu_temperature" -> "gpu_temp_c"
+                    "per_game_cpu" -> "cpu_percent"
+                    else -> "per_game_gpu"
+                }
+                val sample = liveTelemetry[sampleKey]
+                val unit = when (key) {
+                    "fps" -> " FPS"
+                    "frame_time" -> " ms"
+                    "gpu_utilization", "per_game_cpu" -> "%"
+                    "gpu_temperature" -> " °C"
+                    else -> ""
+                }
+                val value = if (sample != null && sample != "unavailable") sample + unit else if (available) "Waiting for readable sample" else "Unsupported / not exposed"
+                FeatureDetail(name, value, result?.second ?: fallback, available && sample != null && sample != "unavailable")
             }
-            Text("Detection checks readable interfaces only. A detected source is not a guarantee of accurate live readings; unsupported items remain disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Samples refresh about every 3 seconds while Monitor is open. Readings depend on OEM access and may be unavailable while the selected game is not running. Per-game GPU usage has no generic Android source.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
